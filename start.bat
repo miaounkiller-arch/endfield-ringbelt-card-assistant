@@ -3,8 +3,18 @@ setlocal
 cd /d "%~dp0"
 chcp 65001 >nul
 
+rem 1) Bundled Python runtime shipped in the portable zip (no system Python needed)
 set "PY_CMD="
-if exist "%~dp0.venv\Scripts\python.exe" set "PY_CMD="%~dp0.venv\Scripts\python.exe""
+if exist "%~dp0runtime\python.exe" (
+  "%~dp0runtime\python.exe" -c "import sys" >nul 2>nul
+  if not errorlevel 1 set "PY_CMD="%~dp0runtime\python.exe""
+)
+
+rem 2) Project virtual environment
+if not defined PY_CMD if exist "%~dp0.venv\Scripts\python.exe" (
+  "%~dp0.venv\Scripts\python.exe" -c "import sys" >nul 2>nul
+  if not errorlevel 1 set "PY_CMD="%~dp0.venv\Scripts\python.exe""
+)
 
 if not defined PY_CMD (
   where py >nul 2>nul
@@ -35,8 +45,11 @@ if not defined PY_CMD (
 )
 
 if not defined PY_CMD (
-  echo [ERROR] No usable Python found. Install Python 3.9+ with "Add python.exe to PATH": https://www.python.org/downloads/
-  echo If Python is installed from Microsoft Store, install the official version instead, or run ".venv\Scripts\python.exe bootstrap_env.py".
+  echo [ERROR] No usable Python found: runtime\python.exe is missing or broken, and no system Python 3.9+ was detected.
+  echo         Zero-install fix: download the portable zip from GitHub Releases, extract it completely, then double-click start.bat.
+  echo         The portable zip already bundles Python in runtime\, so the target PC needs neither Python nor internet.
+  echo         Alternative: install Python 3.9+ from https://www.python.org/downloads/ and tick "Add python.exe to PATH".
+  echo         If runtime\ exists but is broken, delete the runtime\ folder and extract the portable zip again.
   pause
   exit /b 1
 )

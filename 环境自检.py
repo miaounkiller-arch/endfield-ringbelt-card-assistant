@@ -46,6 +46,8 @@ def check_python() -> dict:
 
 
 def check_project_env() -> dict:
+    if bootstrap_env.is_embedded_runtime():
+        return _item("ok", "项目虚拟环境", f"使用便携包内置 Python 运行环境（免安装，无需系统 Python）：{sys.executable}")
     if bootstrap_env.in_venv():
         return _item("ok", "项目虚拟环境", f"当前已处于虚拟环境：{sys.prefix}")
     venv_dir = bootstrap_env.pick_venv_dir()
@@ -61,7 +63,9 @@ def check_project_env() -> dict:
 
 
 def _project_python() -> tuple[Path | str, str]:
-    """返回用于检查依赖的解释器路径与说明（优先项目虚拟环境）。"""
+    """返回用于检查依赖的解释器路径与说明（内置运行时 > 项目虚拟环境）。"""
+    if bootstrap_env.is_embedded_runtime():
+        return Path(sys.executable), "内置 Python 运行环境"
     if bootstrap_env.in_venv():
         return Path(sys.executable), "当前虚拟环境"
     venv_dir = bootstrap_env.pick_venv_dir()

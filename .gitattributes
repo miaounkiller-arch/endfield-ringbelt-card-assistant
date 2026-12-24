@@ -1,0 +1,4 @@
+# 启动脚本换行符固定：Windows 批处理必须是 CRLF，Unix Shell 必须是 LF。
+# 避免 core.autocrlf 让 start.sh 在提交/检出时变成 CRLF 而无法在 Linux / macOS 执行。
+start.bat text eol=crlf
+start.sh text eol=lf

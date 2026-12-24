@@ -2,26 +2,28 @@
 
 > 本地运行的《明日方舟：终末地》环带斗牌（斗地主玩法）辅助工具：识别手牌、底牌、对手出牌与三家剩余牌数，给出下一手出牌建议。全识别在本机完成，不联网、不自动操作游戏。
 >
-> **快速开始**：Windows 双击 `start.bat`；macOS / Linux 执行 `sh start.sh`；或运行 `python 启动.py`。首次启动会自动创建虚拟环境并安装依赖。
+> **快速开始**：下载 Release 里的便携包，Windows 完整解压后双击 `start.bat` 即可（**已内置 Python，免安装、免联网装依赖**）；macOS / Linux 执行 `sh start.sh`（检测不到 Python 3 时会自动下载便携运行时）；源码环境也可运行 `python 启动.py`。
 >
 > 便携 zip 可在 [Releases](../../releases) 下载；完整图文说明见下方（与 `使用说明.md` 同步）。
 
-本地运行的《明日方舟：终末地》**环带斗牌**（斗地主玩法）辅助工具：识别手牌、底牌、对手出牌与三家剩余牌数，结合牌型规则给出下一手出牌建议；同时附带游戏布局配置工具和视频手动校准工具。全部识别在**本机内存**中完成，不联网、不自动操作游戏。
+本地运行的《明日方舟：终末地》**环带斗牌**（斗地主玩法）辅助工具：识别手牌、底牌、对手出牌与三家剩余牌数，结合牌型规则给出下一手出牌建议；同时附带游戏布局配置工具和视频手动校准工具。全部识别在**本机内存**中完成，不联网、不自动操作游戏。**Windows 便携包已内置 Python 运行环境，目标设备无需安装 Python。**
 
 ![启动流程](images/01-flow.png)
 
-> **图 1**：一个便携 zip 拷到任意设备，三步启动——解压 → 按系统启动 → 从菜单选工具；首次启动自动准备运行环境。
+> **图 1**：一个便携 zip 拷到任意设备，三步启动——解压 → 按系统启动 → 从菜单选工具；Windows 直接使用内置运行环境，macOS / Linux 无 Python 时会自动下载便携运行时。
 
 ---
 
 ## 0. 直接用便携包（zip，推荐分发）
 
-已打好的 **`明日方舟终末地环带斗牌辅助工具-便携包-YYYYMMDD.zip`**（与项目目录同级，约 6 MB）可直接复制到任意设备使用：
+已打好的 **`明日方舟终末地环带斗牌辅助工具-便携包-YYYYMMDD.zip`**（与项目目录同级，约 80 MB，解压后约 210 MB）可直接复制到任意设备使用：
 
-1. 解压后会得到 `明日方舟终末地环带斗牌辅助工具/` 目录（内含启动器、三个工具、游戏配置、模板与校准截图；**不含 `.venv`**）。
-2. Windows 双击 `start.bat`；macOS / Linux 执行 `sh start.sh`；或 `python 启动.py`。
-3. 首次启动会自动创建虚拟环境并联网安装依赖（约几十 MB），完成后即可离线使用。
-4. 需要重新打包时（如更新后）：在项目环境执行 `python tools/package_portable.py`（可选 `--out 路径.zip`、`--name 顶层目录名`），会自动校验关键入口、模板完整性与无缓存残留。
+1. 解压后会得到 `明日方舟终末地环带斗牌辅助工具/` 目录：内含启动器、三个工具、游戏配置、模板、校准截图，以及 **`runtime/` 内置 Windows Python 运行环境**（Python 3.13 + NumPy / OpenCV / Pillow；**不含 `.venv`**）。
+2. **Windows 目标设备无需安装 Python、无需联网**：完整解压后双击 `start.bat` 即可，启动器会优先使用 `runtime\python.exe`；不要只在压缩包预览窗口里双击运行。
+3. **macOS / Linux** 执行 `sh start.sh`：有系统 Python 3 时会创建 `.venv` 并联网装依赖；没有 Python 时会先自动下载便携 Python（约 25~32 MB）到 `runtime/`，再装依赖；完成后即可离线使用。
+4. 需要重新打包时（如更新后）：在项目环境先执行 `python tools/build_runtime.py` 构建 `runtime/`（仅首次或升级依赖时需要），再执行 `python tools/package_portable.py`（可选 `--out 路径.zip`、`--name 顶层目录名`、`--no-runtime` 仅打源码包），会自动校验关键入口、内置运行时、模板完整性与无缓存残留。
+
+> 说明：`runtime/` 是构建产物（已从源码仓库忽略），**Release 里的便携包自带**；从 GitHub 直接下载的源码 zip 不含它，源码目录需要先运行 `python tools/build_runtime.py` 或使用系统 Python。
 
 ---
 
@@ -29,24 +31,25 @@
 
 | 系统 | 启动方式 |
 |---|---|
-| **Windows** | 双击 `start.bat` |
-| **macOS / Linux** | 终端进入本目录后执行 `sh start.sh`（也可 `chmod +x start.sh` 后执行 `./start.sh`） |
+| **Windows（推荐用便携包）** | 完整解压后双击 `start.bat`；便携包优先使用内置 `runtime\`，**无需安装 Python** |
+| **macOS / Linux** | 终端进入本目录后执行 `sh start.sh`（也可 `chmod +x start.sh` 后执行 `./start.sh`）；有 Python 3 直接启动，没有时自动下载便携 Python |
 | 任意系统（已装 Python） | `python 启动.py` 或 `python bootstrap_env.py`（macOS/Linux 通常用 `python3`） |
 
 启动后出现菜单：
 
 ![启动菜单](images/02-menu.png)
 
-> **图 2**：启动菜单（首次运行会先自动创建 `.venv` 并装依赖）；输入序号即可进入，直接回车等于选 `1` 牌局助手。
+> **图 2**：启动菜单（首次运行会自动准备运行环境：Windows 用内置 `runtime/`；其它情况创建 `.venv` 并装依赖）；输入序号即可进入，直接回车等于选 `1` 牌局助手。
 
-- **首次运行**：自动创建项目虚拟环境并安装依赖（需联网，约几十 MB；之后启动只需 1~2 秒）。
+- **首次运行**：Windows 便携包直接使用内置 `runtime/`，无需安装、无需联网，启动约 1~2 秒；macOS / Linux 或源码目录首次会创建 `.venv` 并联网安装依赖（约几十 MB，之后启动只需 1~2 秒）。
 - **端口**：默认 8765（牌局助手）/ 8770（游戏配置工具）；若被占用会自动改用下一个可用端口，并在终端显示实际地址。
-- `start.bat` / `start.sh` 支持直接带子命令，例如 `start.bat assistant`、`sh start.sh check`。
+- `start.bat` / `start.sh` 支持直接带子命令，例如 `start.bat assistant`、`start.bat check`、`sh start.sh check`。
 
 ### 环境要求
 
-- **Python 3.9 及以上**（推荐 3.10~3.13，64 位）。Windows 安装时勾选 `Add python.exe to PATH`。
+- **Python**：Windows 便携包已内置（免安装）；macOS / Linux 的 `start.sh` 检测不到 Python 3 时会自动下载便携版；也支持自备 Python 3.9 及以上（推荐 3.10~3.13，64 位）。
 - 不需要手动 `pip install`，不需要 Node.js。
+- 便携包内置运行时面向 **64 位 Windows 10 / 11**；32 位或过旧的 Windows 请自行安装 Python 3.9+。
 - 实时窗口捕获依赖 Windows API：**仅 Windows 可用**；macOS / Linux 上可用「演示模式」、截图导入和视频校准工具，其余功能不受影响。
 - 支持中文目录 / 中文用户名下的运行（图片读写已做 Unicode 路径适配）。
 
@@ -60,9 +63,11 @@ python 启动.py assistant       启动牌局助手（自动选端口、打开�
 python 启动.py config          启动游戏配置工具
 python 启动.py calibrate       浏览器打开视频校准工具
 python 启动.py check           运行环境自检
-python 启动.py install         仅创建虚拟环境并安装/修复依赖
+python 启动.py install         仅创建虚拟环境并安装/修复依赖（已用内置 runtime/ 时无需执行）
 python 启动.py test            运行全部单元测试
 ```
+
+> 便携包的 Windows 用户不需要执行以上命令，直接双击 `start.bat` 即可；`start.bat` / `start.sh` 支持同样的子命令。命令里的 `python` 在 macOS / Linux 下通常换成 `python3`；也可以直接 `python 启动.py 助手` / `配置` / `校准` / `自检` / `安装`（支持中文别名）。
 
 通用选项：
 
@@ -155,14 +160,15 @@ OLLAMA_URL=http://192.168.1.5:11434 python3 启动.py assistant
 
 ## 5. 拷贝到另一台设备
 
-- 直接拷贝整个 `明日方舟终末地环带斗牌辅助工具` 目录，或者使用第 0 节的便携包；**`.venv` 可以不带**，首次启动会自动重建。
+- 直接拷贝整个 `明日方舟终末地环带斗牌辅助工具` 目录，或者使用第 0 节的便携包；**`.venv` 可以不带**，首次启动会自动重建（Windows 便携包使用内置 `runtime/` 时不会创建 `.venv`）。
+- 免安装拷贝：把 Release 的便携包解压到目标设备即可，Windows 无需任何额外步骤；如果手动从源码目录拷贝，请把 `runtime/` 一起带走（仅 Windows 可用）。
 - 如果把 `.venv` 一起拷走也没问题：启动器发现它不是当前平台的，会自动改用 `.venv-win32` / `.venv-linux` / `.venv-darwin` 并新建，不会破坏原目录，也不会因为原虚拟环境的绝对路径失效而报错。
 - 需要一起带上的数据：
   - `游戏配置/`（`*.json` 与 `当前配置.txt`）
   - `assets/templates/`（模板库 `manifest.json` 与 PNG）
   - `calibration/`（校准截图；如做过截图导入校准，还有 `annotations.json`）
   - `static/`、`视频校准工具/`、`游戏配置工具/`、`images/` 等都属于工具本体，跟着目录一起拷贝
-- 换设备后首次运行需联网装依赖（OpenCV / NumPy / Pillow）；离线设备可提前在有网环境创建好 `.venv` 再拷贝（仅限相同系统/架构）。
+- 离线设备：Windows 直接用便携包（内置运行环境和依赖，全程无需联网）；macOS / Linux 在没有系统 Python 时首次需要联网下载便携 Python 和依赖，离线设备请提前在有网环境完成首次启动（生成 `runtime/` 与 `.venv`）后再整体拷贝（仅限相同系统/架构）。
 
 ---
 
@@ -170,7 +176,9 @@ OLLAMA_URL=http://192.168.1.5:11434 python3 启动.py assistant
 
 | 现象 | 处理 |
 |---|---|
-| 双击 `start.bat` 提示找不到 Python | `start.bat` 会优先用项目 `.venv`，再依次检测 `py -3`、真正可运行的 `python`、常见安装目录；若都不可用，请安装官网 Python 3.9+ 并勾选 `Add python.exe to PATH`。从 Microsoft Store 安装的 `python` 是占位程序，会导致启动失败，请改用官网版本 |
+| 双击 `start.bat` 提示找不到可用 Python（`No usable Python found`） | ① 确认使用的是 Release 的**便携包**并**完整解压**后再运行（在压缩包预览窗口里双击不会解压出 `runtime\`）；② 检查 `runtime\python.exe` 是否存在，缺失或损坏就删掉 `runtime\` 后重新解压便携包；③ 从源码目录运行时请先执行 `python tools/build_runtime.py` 构建 `runtime/`，或安装官网 Python 3.9+ 并勾选 `Add python.exe to PATH`（不要用 Microsoft Store 的占位版本） |
+| macOS / Linux 没有 Python | `sh start.sh` 会自动下载便携 Python 到 `runtime/`（约 25~32 MB，需要 `curl` 或 `wget`、`tar` 与联网），随后创建 `.venv` 并安装依赖；下载失败请检查网络/代理或手动安装 Python 3.9+ 后重试。若 `runtime/bin/python3` 异常，删除 `runtime/` 后重试 |
+| macOS / Linux 既无 Python 又离线 | 自动下载需要联网；请先在联网环境执行 `sh start.sh install` 生成 `.venv`，或安装系统 Python 与依赖后再拷贝到离线设备（同系统/架构） |
 | 依赖安装慢或失败 | 使用镜像：`python 启动.py install --index-url https://pypi.tuna.tsinghua.edu.cn/simple`（也可设置 `PIP_INDEX_URL`）；先检查网络/代理 |
 | Linux 提示创建虚拟环境失败 | 安装 venv 组件：`sudo apt install python3-venv`；若缺 pip：`python3 -m ensurepip --upgrade` |
 | 启动后端口不是 8765 | 8765 被占用，启动器已自动换端口；以终端显示的地址为准 |
@@ -188,10 +196,11 @@ OLLAMA_URL=http://192.168.1.5:11434 python3 启动.py assistant
 
 ```
 明日方舟终末地环带斗牌辅助工具/
-├── start.bat / start.sh          一键入口（Windows / macOS·Linux）
+├── start.bat / start.sh          一键入口（Windows 优先用内置 runtime；macOS/Linux 无 Python 自动下载）
+├── runtime/                      内置 Windows Python 运行环境（便携包自带；源码仓库不含，由 tools/build_runtime.py 生成）
 ├── 启动.py / bootstrap_env.py    统一启动器（菜单 + 子命令）
 ├── 环境自检.py                   环境体检（标准库，独立可运行）
-├── requirements.txt              运行依赖清单（自动安装到 .venv）
+├── requirements.txt              运行依赖清单（内置运行时直接预装；否则自动安装到 .venv）
 ├── 使用说明.md / 切换游戏使用说明.md  使用文档（含 images/ 配图）
 ├── images/                       说明配图（信息图 + 界面截图 + 识别叠加图）
 ├── image_io.py                   中文路径安全的图片读写（替代 cv2.imread/imwrite）
@@ -209,15 +218,17 @@ OLLAMA_URL=http://192.168.1.5:11434 python3 启动.py assistant
 ├── calibration/                  校准截图与校准标注
 ├── static/                       牌局助手前端页面
 ├── tests/                        单元测试
-└── tools/                        评估脚本、便携打包脚本等辅助工具
+└── tools/                        评估脚本、内置运行时构建（build_runtime.py）、便携打包脚本等辅助工具
 ```
 
 ### 进阶 / 开发者
 
 - 直接使用项目环境运行脚本（不经过启动器）：
-  - Windows：`.venv\Scripts\python.exe app.py --host 127.0.0.1 --port 8765`
+  - Windows 便携包：`runtime\python.exe app.py --host 127.0.0.1 --port 8765`
+  - Windows 源码环境：`.venv\Scripts\python.exe app.py --host 127.0.0.1 --port 8765`
   - macOS / Linux：`.venv/bin/python app.py --host 127.0.0.1 --port 8765`
   - 游戏配置工具：把脚本换成 `游戏配置工具/游戏配置工具.py`（默认端口 8770）
-- 运行测试：`python 启动.py test`
+- 运行测试：`python 启动.py test`（便携包内也可用 `runtime\python.exe -m unittest discover -s tests`）
 - 评估：项目环境执行 `tools/evaluate.py`；重建模板：项目环境执行 `bootstrap_templates.py`（需 `calibration/` 下校准截图）
-- 打便携包：项目环境执行 `python tools/package_portable.py`（默认输出到项目上级目录 `明日方舟终末地环带斗牌辅助工具-便携包-YYYYMMDD.zip`）
+- 构建内置运行时（约 200 MB，生成 `runtime/`）：项目环境执行 `python tools/build_runtime.py`；国内网络可加 `--mirror https://npmmirror.com/mirrors/python`，依赖慢可加 `--index-url https://mirrors.aliyun.com/pypi/simple/`；`python tools/build_runtime.py --check` 只校验现有 `runtime/`
+- 打便携包：项目环境执行 `python tools/package_portable.py`（默认把 `runtime/` 一起打包，输出到项目上级目录 `明日方舟终末地环带斗牌辅助工具-便携包-YYYYMMDD.zip`，约 80 MB）；`--no-runtime` 可打不含运行时的源码包

@@ -1,8 +1,9 @@
 """明日方舟终末地环带斗牌辅助工具 · 跨平台运行环境引导与统一启动器（仅使用标准库）。
 
 在任意设备上首次运行都会自动：
-    1. 创建项目专用虚拟环境（.venv；若该目录来自其它平台则自动改用 .venv-<平台>）
-    2. 安装 requirements.txt 中的运行依赖
+    1. 若便携包自带 Windows 内置运行环境（runtime/，无需系统 Python），直接使用它
+    2. 否则创建项目专用虚拟环境（.venv；若该目录来自其它平台则自动改用 .venv-<平台>）
+       并安装 requirements.txt 中的运行依赖（离线设备可提前拷入同平台 .venv）
     3. 启动对应工具（牌局助手 / 游戏配置工具 / 视频校准工具）或运行环境自检
 
 用法：
@@ -29,6 +30,8 @@ import webbrowser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+RUNTIME_DIR = ROOT / "runtime"
+EMBEDDED_MARKER = "EMBEDDED.txt"
 VENV_BASE = ROOT / ".venv"
 REQUIREMENTS = ROOT / "requirements.txt"
 APP_SCRIPT = ROOT / "app.py"
@@ -61,6 +64,22 @@ def setup_console() -> None:
 def in_venv() -> bool:
     """当前解释器是否运行在虚拟环境（含项目 venv 或用户自己激活的 venv）中。"""
     return sys.prefix != sys.base_prefix
+
+
+def is_embedded_runtime(python: Path | str | None = None) -> bool:
+    """当前解释器是否来自便携包内置的 Windows 嵌入式运行时（runtime/）。
+
+    判定依据：解释器位于 runtime/ 之下，且 runtime/EMBEDDED.txt 存在
+    （由 tools/build_runtime.py 生成）。该解释器不支持 venv，依赖已直接装在
+    runtime/Lib/site-packages 中，启动器应直接复用它而不是再建 .venv。
+    """
+    exe = Path(sys.executable if python is None else python).resolve()
+    runtime = RUNTIME_DIR.resolve()
+    try:
+        exe.relative_to(runtime)
+    except ValueError:
+        return False
+    return (runtime / EMBEDDED_MARKER).is_file()
 
 
 def venv_python(venv_dir: Path, platform_name: str | None = None) -> Path:
@@ -185,6 +204,18 @@ def ensure_environment(index_url: str | None = None) -> Path:
     """返回可运行本工具的 Python 解释器；必要时自动创建 venv 并安装依赖。"""
     if not REQUIREMENTS.is_file():
         raise RuntimeError(f"找不到依赖清单：{REQUIREMENTS}")
+
+    # 便携包内置的 Windows 运行时：依赖已预装在 runtime/Lib/site-packages，直接复用，无需系统 Python。
+    if is_embedded_runtime():
+        py = Path(sys.executable)
+        ok, detail = python_has_deps(py)
+        if not ok:
+            raise RuntimeError(
+                "内置 Python 运行环境不完整或已损坏（缺少运行依赖）。"
+                "请重新解压完整便携包；或删除 runtime 目录并安装 Python 3.9+ 后再运行 start.bat。"
+                f"（{detail.strip().splitlines()[-1] if detail.strip() else '导入失败'}）")
+        print(f"[环境] 使用内置 Python 运行环境（免安装，无需系统 Python）：{detail}")
+        return py
 
     # 已在虚拟环境（项目 .venv 或用户自己激活的 venv）中：直接复用，缺依赖就补装。
     if in_venv():

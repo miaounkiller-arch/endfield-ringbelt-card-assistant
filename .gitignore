@@ -28,3 +28,9 @@ desktop.ini
 
 # 便携包产物（由 tools/package_portable.py 生成，作为 Release 附件分发）
 *.zip
+
+# 内置 Windows 运行时与构建缓存（由 tools/build_runtime.py 生成；随便携 zip 分发，不进源码仓库）
+/runtime/
+/.runtime-cache/
+/.runtime-build-*/
+/.runtime-old-*/
