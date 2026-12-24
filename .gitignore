@@ -1,0 +1,30 @@
+# 运行环境（首次启动自动创建）
+.venv/
+.venv-*/
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# 本地日志与临时文件
+*.log
+*.tmp
+*.partial
+_shots/
+_*/
+samples/*
+!samples/.gitkeep
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+.workbuddy/
+
+# 便携包产物（由 tools/package_portable.py 生成，作为 Release 附件分发）
+*.zip

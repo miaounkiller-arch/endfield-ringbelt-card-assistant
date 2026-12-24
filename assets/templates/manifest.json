@@ -1,0 +1,1016 @@
+[
+  {
+    "file": "top_rank_Q_cal1_0.png",
+    "kind": "top_rank",
+    "label": "Q",
+    "source": "cal1"
+  },
+  {
+    "file": "top_suit_H_cal1_0.png",
+    "kind": "top_suit",
+    "label": "H",
+    "source": "cal1"
+  },
+  {
+    "file": "top_rank_A_cal1_1.png",
+    "kind": "top_rank",
+    "label": "A",
+    "source": "cal1"
+  },
+  {
+    "file": "top_suit_S_cal1_1.png",
+    "kind": "top_suit",
+    "label": "S",
+    "source": "cal1"
+  },
+  {
+    "file": "top_rank_Q_cal1_2.png",
+    "kind": "top_rank",
+    "label": "Q",
+    "source": "cal1"
+  },
+  {
+    "file": "top_suit_C_cal1_2.png",
+    "kind": "top_suit",
+    "label": "C",
+    "source": "cal1"
+  },
+  {
+    "file": "top_rank_Q_cal4_0.png",
+    "kind": "top_rank",
+    "label": "Q",
+    "source": "cal4"
+  },
+  {
+    "file": "top_suit_H_cal4_0.png",
+    "kind": "top_suit",
+    "label": "H",
+    "source": "cal4"
+  },
+  {
+    "file": "top_rank_A_cal4_1.png",
+    "kind": "top_rank",
+    "label": "A",
+    "source": "cal4"
+  },
+  {
+    "file": "top_suit_S_cal4_1.png",
+    "kind": "top_suit",
+    "label": "S",
+    "source": "cal4"
+  },
+  {
+    "file": "top_rank_Q_cal4_2.png",
+    "kind": "top_rank",
+    "label": "Q",
+    "source": "cal4"
+  },
+  {
+    "file": "top_suit_C_cal4_2.png",
+    "kind": "top_suit",
+    "label": "C",
+    "source": "cal4"
+  },
+  {
+    "file": "joker_BJ_cal1_0.png",
+    "kind": "joker",
+    "label": "BJ",
+    "source": "cal1"
+  },
+  {
+    "file": "joker_SJ_cal1_1.png",
+    "kind": "joker",
+    "label": "SJ",
+    "source": "cal1"
+  },
+  {
+    "file": "hand_rank_2_cal1_2.png",
+    "kind": "rank",
+    "label": "2",
+    "source": "cal1"
+  },
+  {
+    "file": "hand_suit_S_cal1_2.png",
+    "kind": "suit",
+    "label": "S",
+    "source": "cal1"
+  },
+  {
+    "file": "hand_rank_A_cal1_3.png",
+    "kind": "rank",
+    "label": "A",
+    "source": "cal1"
+  },
+  {
+    "file": "hand_suit_S_cal1_3.png",
+    "kind": "suit",
+    "label": "S",
+    "source": "cal1"
+  },
+  {
+    "file": "hand_rank_K_cal1_4.png",
+    "kind": "rank",
+    "label": "K",
+    "source": "cal1"
+  },
+  {
+    "file": "hand_suit_C_cal1_4.png",
+    "kind": "suit",
+    "label": "C",
+    "source": "cal1"
+  },
+  {
+    "file": "hand_rank_Q_cal1_5.png",
+    "kind": "rank",
+    "label": "Q",
+    "source": "cal1"
+  },
+  {
+    "file": "hand_suit_H_cal1_5.png",
+    "kind": "suit",
+    "label": "H",
+    "source": "cal1"
+  },
+  {
+    "file": "hand_rank_Q_cal1_6.png",
+    "kind": "rank",
+    "label": "Q",
+    "source": "cal1"
+  },
+  {
+    "file": "hand_suit_C_cal1_6.png",
+    "kind": "suit",
+    "label": "C",
+    "source": "cal1"
+  },
+  {
+    "file": "hand_rank_J_cal1_7.png",
+    "kind": "rank",
+    "label": "J",
+    "source": "cal1"
+  },
+  {
+    "file": "hand_suit_H_cal1_7.png",
+    "kind": "suit",
+    "label": "H",
+    "source": "cal1"
+  },
+  {
+    "file": "hand_rank_J_cal1_8.png",
+    "kind": "rank",
+    "label": "J",
+    "source": "cal1"
+  },
+  {
+    "file": "hand_suit_D_cal1_8.png",
+    "kind": "suit",
+    "label": "D",
+    "source": "cal1"
+  },
+  {
+    "file": "hand_rank_10_cal1_9.png",
+    "kind": "rank",
+    "label": "10",
+    "source": "cal1"
+  },
+  {
+    "file": "hand_suit_H_cal1_9.png",
+    "kind": "suit",
+    "label": "H",
+    "source": "cal1"
+  },
+  {
+    "file": "hand_rank_9_cal1_10.png",
+    "kind": "rank",
+    "label": "9",
+    "source": "cal1"
+  },
+  {
+    "file": "hand_suit_H_cal1_10.png",
+    "kind": "suit",
+    "label": "H",
+    "source": "cal1"
+  },
+  {
+    "file": "hand_rank_8_cal1_11.png",
+    "kind": "rank",
+    "label": "8",
+    "source": "cal1"
+  },
+  {
+    "file": "hand_suit_D_cal1_11.png",
+    "kind": "suit",
+    "label": "D",
+    "source": "cal1"
+  },
+  {
+    "file": "hand_rank_6_cal1_12.png",
+    "kind": "rank",
+    "label": "6",
+    "source": "cal1"
+  },
+  {
+    "file": "hand_suit_H_cal1_12.png",
+    "kind": "suit",
+    "label": "H",
+    "source": "cal1"
+  },
+  {
+    "file": "hand_rank_5_cal1_13.png",
+    "kind": "rank",
+    "label": "5",
+    "source": "cal1"
+  },
+  {
+    "file": "hand_suit_C_cal1_13.png",
+    "kind": "suit",
+    "label": "C",
+    "source": "cal1"
+  },
+  {
+    "file": "hand_rank_2_cal3_0.png",
+    "kind": "rank",
+    "label": "2",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_suit_S_cal3_0.png",
+    "kind": "suit",
+    "label": "S",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_rank_A_cal3_1.png",
+    "kind": "rank",
+    "label": "A",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_suit_S_cal3_1.png",
+    "kind": "suit",
+    "label": "S",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_rank_K_cal3_2.png",
+    "kind": "rank",
+    "label": "K",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_suit_C_cal3_2.png",
+    "kind": "suit",
+    "label": "C",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_rank_Q_cal3_3.png",
+    "kind": "rank",
+    "label": "Q",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_suit_H_cal3_3.png",
+    "kind": "suit",
+    "label": "H",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_rank_Q_cal3_4.png",
+    "kind": "rank",
+    "label": "Q",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_suit_C_cal3_4.png",
+    "kind": "suit",
+    "label": "C",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_rank_J_cal3_5.png",
+    "kind": "rank",
+    "label": "J",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_suit_H_cal3_5.png",
+    "kind": "suit",
+    "label": "H",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_rank_J_cal3_6.png",
+    "kind": "rank",
+    "label": "J",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_suit_D_cal3_6.png",
+    "kind": "suit",
+    "label": "D",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_rank_10_cal3_7.png",
+    "kind": "rank",
+    "label": "10",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_suit_H_cal3_7.png",
+    "kind": "suit",
+    "label": "H",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_rank_9_cal3_8.png",
+    "kind": "rank",
+    "label": "9",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_suit_H_cal3_8.png",
+    "kind": "suit",
+    "label": "H",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_rank_8_cal3_9.png",
+    "kind": "rank",
+    "label": "8",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_suit_C_cal3_9.png",
+    "kind": "suit",
+    "label": "C",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_rank_8_cal3_10.png",
+    "kind": "rank",
+    "label": "8",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_suit_D_cal3_10.png",
+    "kind": "suit",
+    "label": "D",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_rank_7_cal3_11.png",
+    "kind": "rank",
+    "label": "7",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_suit_D_cal3_11.png",
+    "kind": "suit",
+    "label": "D",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_rank_6_cal3_12.png",
+    "kind": "rank",
+    "label": "6",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_suit_H_cal3_12.png",
+    "kind": "suit",
+    "label": "H",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_rank_6_cal3_13.png",
+    "kind": "rank",
+    "label": "6",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_suit_D_cal3_13.png",
+    "kind": "suit",
+    "label": "D",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_rank_5_cal3_14.png",
+    "kind": "rank",
+    "label": "5",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_suit_C_cal3_14.png",
+    "kind": "suit",
+    "label": "C",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_rank_5_cal3_15.png",
+    "kind": "rank",
+    "label": "5",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_suit_D_cal3_15.png",
+    "kind": "suit",
+    "label": "D",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_rank_4_cal3_16.png",
+    "kind": "rank",
+    "label": "4",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_suit_H_cal3_16.png",
+    "kind": "suit",
+    "label": "H",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_rank_3_cal3_17.png",
+    "kind": "rank",
+    "label": "3",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_suit_C_cal3_17.png",
+    "kind": "suit",
+    "label": "C",
+    "source": "cal3"
+  },
+  {
+    "file": "joker_BJ_cal4_0.png",
+    "kind": "joker",
+    "label": "BJ",
+    "source": "cal4"
+  },
+  {
+    "file": "joker_SJ_cal4_1.png",
+    "kind": "joker",
+    "label": "SJ",
+    "source": "cal4"
+  },
+  {
+    "file": "hand_rank_2_cal4_2.png",
+    "kind": "rank",
+    "label": "2",
+    "source": "cal4"
+  },
+  {
+    "file": "hand_suit_S_cal4_2.png",
+    "kind": "suit",
+    "label": "S",
+    "source": "cal4"
+  },
+  {
+    "file": "hand_rank_A_cal4_3.png",
+    "kind": "rank",
+    "label": "A",
+    "source": "cal4"
+  },
+  {
+    "file": "hand_suit_S_cal4_3.png",
+    "kind": "suit",
+    "label": "S",
+    "source": "cal4"
+  },
+  {
+    "file": "hand_rank_K_cal4_4.png",
+    "kind": "rank",
+    "label": "K",
+    "source": "cal4"
+  },
+  {
+    "file": "hand_suit_S_cal4_4.png",
+    "kind": "suit",
+    "label": "S",
+    "source": "cal4"
+  },
+  {
+    "file": "hand_rank_Q_cal4_5.png",
+    "kind": "rank",
+    "label": "Q",
+    "source": "cal4"
+  },
+  {
+    "file": "hand_suit_H_cal4_5.png",
+    "kind": "suit",
+    "label": "H",
+    "source": "cal4"
+  },
+  {
+    "file": "hand_rank_Q_cal4_6.png",
+    "kind": "rank",
+    "label": "Q",
+    "source": "cal4"
+  },
+  {
+    "file": "hand_suit_C_cal4_6.png",
+    "kind": "suit",
+    "label": "C",
+    "source": "cal4"
+  },
+  {
+    "file": "hand_rank_J_cal4_7.png",
+    "kind": "rank",
+    "label": "J",
+    "source": "cal4"
+  },
+  {
+    "file": "hand_suit_S_cal4_7.png",
+    "kind": "suit",
+    "label": "S",
+    "source": "cal4"
+  },
+  {
+    "file": "hand_rank_10_cal4_8.png",
+    "kind": "rank",
+    "label": "10",
+    "source": "cal4"
+  },
+  {
+    "file": "hand_suit_D_cal4_8.png",
+    "kind": "suit",
+    "label": "D",
+    "source": "cal4"
+  },
+  {
+    "file": "hand_rank_9_cal4_9.png",
+    "kind": "rank",
+    "label": "9",
+    "source": "cal4"
+  },
+  {
+    "file": "hand_suit_H_cal4_9.png",
+    "kind": "suit",
+    "label": "H",
+    "source": "cal4"
+  },
+  {
+    "file": "hand_rank_8_cal4_10.png",
+    "kind": "rank",
+    "label": "8",
+    "source": "cal4"
+  },
+  {
+    "file": "hand_suit_H_cal4_10.png",
+    "kind": "suit",
+    "label": "H",
+    "source": "cal4"
+  },
+  {
+    "file": "hand_rank_6_cal4_11.png",
+    "kind": "rank",
+    "label": "6",
+    "source": "cal4"
+  },
+  {
+    "file": "hand_suit_H_cal4_11.png",
+    "kind": "suit",
+    "label": "H",
+    "source": "cal4"
+  },
+  {
+    "file": "joker_BJ_cal5_0.png",
+    "kind": "joker",
+    "label": "BJ",
+    "source": "cal5"
+  },
+  {
+    "file": "joker_SJ_cal5_1.png",
+    "kind": "joker",
+    "label": "SJ",
+    "source": "cal5"
+  },
+  {
+    "file": "hand_rank_2_cal5_2.png",
+    "kind": "rank",
+    "label": "2",
+    "source": "cal5"
+  },
+  {
+    "file": "hand_suit_S_cal5_2.png",
+    "kind": "suit",
+    "label": "S",
+    "source": "cal5"
+  },
+  {
+    "file": "hand_rank_Q_cal5_3.png",
+    "kind": "rank",
+    "label": "Q",
+    "source": "cal5"
+  },
+  {
+    "file": "hand_suit_H_cal5_3.png",
+    "kind": "suit",
+    "label": "H",
+    "source": "cal5"
+  },
+  {
+    "file": "table_rank_A_cal1_0.png",
+    "kind": "table_rank",
+    "label": "A",
+    "source": "cal1"
+  },
+  {
+    "file": "table_rank_K_cal1_1.png",
+    "kind": "table_rank",
+    "label": "K",
+    "source": "cal1"
+  },
+  {
+    "file": "table_rank_Q_cal1_2.png",
+    "kind": "table_rank",
+    "label": "Q",
+    "source": "cal1"
+  },
+  {
+    "file": "table_rank_J_cal1_3.png",
+    "kind": "table_rank",
+    "label": "J",
+    "source": "cal1"
+  },
+  {
+    "file": "table_rank_10_cal1_4.png",
+    "kind": "table_rank",
+    "label": "10",
+    "source": "cal1"
+  },
+  {
+    "file": "table_rank_9_cal1_5.png",
+    "kind": "table_rank",
+    "label": "9",
+    "source": "cal1"
+  },
+  {
+    "file": "table_rank_8_cal2_0.png",
+    "kind": "table_rank",
+    "label": "8",
+    "source": "cal2"
+  },
+  {
+    "file": "table_rank_7_cal2_1.png",
+    "kind": "table_rank",
+    "label": "7",
+    "source": "cal2"
+  },
+  {
+    "file": "table_rank_6_cal2_2.png",
+    "kind": "table_rank",
+    "label": "6",
+    "source": "cal2"
+  },
+  {
+    "file": "table_rank_5_cal2_3.png",
+    "kind": "table_rank",
+    "label": "5",
+    "source": "cal2"
+  },
+  {
+    "file": "table_rank_4_cal2_4.png",
+    "kind": "table_rank",
+    "label": "4",
+    "source": "cal2"
+  },
+  {
+    "file": "table_rank_3_cal2_5.png",
+    "kind": "table_rank",
+    "label": "3",
+    "source": "cal2"
+  },
+  {
+    "file": "single_rank_10_cal4_0.png",
+    "kind": "rank",
+    "label": "10",
+    "source": "single-cal4"
+  },
+  {
+    "file": "single_rank_6_cal5_0.png",
+    "kind": "rank",
+    "label": "6",
+    "source": "single-cal5"
+  },
+  {
+    "file": "digit_1_cal1_left_0.png",
+    "kind": "digit",
+    "label": "1",
+    "source": "cal1"
+  },
+  {
+    "file": "digit_7_cal1_left_1.png",
+    "kind": "digit",
+    "label": "7",
+    "source": "cal1"
+  },
+  {
+    "file": "digit_1_cal1_right_0.png",
+    "kind": "digit",
+    "label": "1",
+    "source": "cal1"
+  },
+  {
+    "file": "digit_1_cal1_right_1.png",
+    "kind": "digit",
+    "label": "1",
+    "source": "cal1"
+  },
+  {
+    "file": "digit_1_cal1_self_0.png",
+    "kind": "digit",
+    "label": "1",
+    "source": "cal1"
+  },
+  {
+    "file": "digit_4_cal1_self_1.png",
+    "kind": "digit",
+    "label": "4",
+    "source": "cal1"
+  },
+  {
+    "file": "digit_1_cal4_left_0.png",
+    "kind": "digit",
+    "label": "1",
+    "source": "cal4"
+  },
+  {
+    "file": "digit_7_cal4_left_1.png",
+    "kind": "digit",
+    "label": "7",
+    "source": "cal4"
+  },
+  {
+    "file": "digit_9_cal4_right_0.png",
+    "kind": "digit",
+    "label": "9",
+    "source": "cal4"
+  },
+  {
+    "file": "digit_1_cal4_self_0.png",
+    "kind": "digit",
+    "label": "1",
+    "source": "cal4"
+  },
+  {
+    "file": "digit_2_cal4_self_1.png",
+    "kind": "digit",
+    "label": "2",
+    "source": "cal4"
+  },
+  {
+    "file": "digit_9_cal5_right_0.png",
+    "kind": "digit",
+    "label": "9",
+    "source": "cal5"
+  },
+  {
+    "file": "digit_4_cal5_self_0.png",
+    "kind": "digit",
+    "label": "4",
+    "source": "cal5"
+  },
+  {
+    "file": "digit_0_font_arial.png",
+    "kind": "digit",
+    "label": "0",
+    "source": "font"
+  },
+  {
+    "file": "digit_1_font_arial.png",
+    "kind": "digit",
+    "label": "1",
+    "source": "font"
+  },
+  {
+    "file": "digit_2_font_arial.png",
+    "kind": "digit",
+    "label": "2",
+    "source": "font"
+  },
+  {
+    "file": "digit_3_font_arial.png",
+    "kind": "digit",
+    "label": "3",
+    "source": "font"
+  },
+  {
+    "file": "digit_4_font_arial.png",
+    "kind": "digit",
+    "label": "4",
+    "source": "font"
+  },
+  {
+    "file": "digit_5_font_arial.png",
+    "kind": "digit",
+    "label": "5",
+    "source": "font"
+  },
+  {
+    "file": "digit_6_font_arial.png",
+    "kind": "digit",
+    "label": "6",
+    "source": "font"
+  },
+  {
+    "file": "digit_7_font_arial.png",
+    "kind": "digit",
+    "label": "7",
+    "source": "font"
+  },
+  {
+    "file": "digit_8_font_arial.png",
+    "kind": "digit",
+    "label": "8",
+    "source": "font"
+  },
+  {
+    "file": "digit_9_font_arial.png",
+    "kind": "digit",
+    "label": "9",
+    "source": "font"
+  },
+  {
+    "file": "digit_0_font_arialbd.png",
+    "kind": "digit",
+    "label": "0",
+    "source": "font"
+  },
+  {
+    "file": "digit_1_font_arialbd.png",
+    "kind": "digit",
+    "label": "1",
+    "source": "font"
+  },
+  {
+    "file": "digit_2_font_arialbd.png",
+    "kind": "digit",
+    "label": "2",
+    "source": "font"
+  },
+  {
+    "file": "digit_3_font_arialbd.png",
+    "kind": "digit",
+    "label": "3",
+    "source": "font"
+  },
+  {
+    "file": "digit_4_font_arialbd.png",
+    "kind": "digit",
+    "label": "4",
+    "source": "font"
+  },
+  {
+    "file": "digit_5_font_arialbd.png",
+    "kind": "digit",
+    "label": "5",
+    "source": "font"
+  },
+  {
+    "file": "digit_6_font_arialbd.png",
+    "kind": "digit",
+    "label": "6",
+    "source": "font"
+  },
+  {
+    "file": "digit_7_font_arialbd.png",
+    "kind": "digit",
+    "label": "7",
+    "source": "font"
+  },
+  {
+    "file": "digit_8_font_arialbd.png",
+    "kind": "digit",
+    "label": "8",
+    "source": "font"
+  },
+  {
+    "file": "digit_9_font_arialbd.png",
+    "kind": "digit",
+    "label": "9",
+    "source": "font"
+  },
+  {
+    "file": "digit_0_font_segoeui.png",
+    "kind": "digit",
+    "label": "0",
+    "source": "font"
+  },
+  {
+    "file": "digit_1_font_segoeui.png",
+    "kind": "digit",
+    "label": "1",
+    "source": "font"
+  },
+  {
+    "file": "digit_2_font_segoeui.png",
+    "kind": "digit",
+    "label": "2",
+    "source": "font"
+  },
+  {
+    "file": "digit_3_font_segoeui.png",
+    "kind": "digit",
+    "label": "3",
+    "source": "font"
+  },
+  {
+    "file": "digit_4_font_segoeui.png",
+    "kind": "digit",
+    "label": "4",
+    "source": "font"
+  },
+  {
+    "file": "digit_5_font_segoeui.png",
+    "kind": "digit",
+    "label": "5",
+    "source": "font"
+  },
+  {
+    "file": "digit_6_font_segoeui.png",
+    "kind": "digit",
+    "label": "6",
+    "source": "font"
+  },
+  {
+    "file": "digit_7_font_segoeui.png",
+    "kind": "digit",
+    "label": "7",
+    "source": "font"
+  },
+  {
+    "file": "digit_8_font_segoeui.png",
+    "kind": "digit",
+    "label": "8",
+    "source": "font"
+  },
+  {
+    "file": "digit_9_font_segoeui.png",
+    "kind": "digit",
+    "label": "9",
+    "source": "font"
+  },
+  {
+    "file": "digit_0_font_tahoma.png",
+    "kind": "digit",
+    "label": "0",
+    "source": "font"
+  },
+  {
+    "file": "digit_1_font_tahoma.png",
+    "kind": "digit",
+    "label": "1",
+    "source": "font"
+  },
+  {
+    "file": "digit_2_font_tahoma.png",
+    "kind": "digit",
+    "label": "2",
+    "source": "font"
+  },
+  {
+    "file": "digit_3_font_tahoma.png",
+    "kind": "digit",
+    "label": "3",
+    "source": "font"
+  },
+  {
+    "file": "digit_4_font_tahoma.png",
+    "kind": "digit",
+    "label": "4",
+    "source": "font"
+  },
+  {
+    "file": "digit_5_font_tahoma.png",
+    "kind": "digit",
+    "label": "5",
+    "source": "font"
+  },
+  {
+    "file": "digit_6_font_tahoma.png",
+    "kind": "digit",
+    "label": "6",
+    "source": "font"
+  },
+  {
+    "file": "digit_7_font_tahoma.png",
+    "kind": "digit",
+    "label": "7",
+    "source": "font"
+  },
+  {
+    "file": "digit_8_font_tahoma.png",
+    "kind": "digit",
+    "label": "8",
+    "source": "font"
+  },
+  {
+    "file": "digit_9_font_tahoma.png",
+    "kind": "digit",
+    "label": "9",
+    "source": "font"
+  }
+]

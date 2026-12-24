@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>环带斗牌牌局助手</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="hero">
+      <div>
+        <p class="eyebrow">实时窗口捕获 · 规则校验 · 风险感知</p>
+        <h1>环带斗牌牌局助手</h1>
+        <p class="subtitle">选定游戏窗口后持续捕获画面，自动整理手牌、出牌区、地主身份和剩余牌数；按固定顺时针顺序（你 → 左家 → 右家 → 你）判断跟牌目标，实时给出可校正的下一手建议。</p>
+      </div>
+      <div class="privacy">
+        <span class="pulse"></span>
+        <strong>本地运行</strong>
+        <small>画面仅在本机内存处理，不自动操作游戏</small>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="panel monitor-panel">
+        <div class="panel-title">
+          <div>
+            <span>00</span>
+            <h2>实时监控</h2>
+          </div>
+          <div class="monitor-actions">
+            <span id="monitorBadge" class="badge idle">已停止</span>
+            <button id="refreshWindows" class="ghost">刷新窗口列表</button>
+          </div>
+        </div>
+
+        <div class="monitor-bar">
+          <label class="field grow"><span>游戏窗口</span><select id="windowSelect"></select></label>
+          <label class="field"><span>捕获方式</span>
+            <select id="captureMode">
+              <option value="auto">自动（窗口内容优先，失败回退屏幕）</option>
+              <option value="print">窗口内容 PrintWindow</option>
+              <option value="screen">屏幕区域（需窗口在前台）</option>
+            </select>
+          </label>
+          <label class="field"><span>画面区域</span>
+            <select id="captureArea">
+              <option value="client">仅客户区（推荐）</option>
+              <option value="window">整个窗口含标题栏</option>
+            </select>
+          </label>
+          <label class="field"><span>画幅适配</span>
+            <select id="captureFit">
+              <option value="stretch">等比拉伸到参考画幅</option>
+              <option value="crop">居中裁切到参考比例</option>
+            </select>
+          </label>
+          <label class="field"><span>识别间隔</span>
+            <select id="intervalSelect">
+              <option value="0.5">0.5 秒</option>
+              <option value="1" selected>1 秒</option>
+              <option value="2">2 秒</option>
+              <option value="3">3 秒</option>
+            </select>
+          </label>
+          <label class="field"><span>变化灵敏度</span>
+            <select id="sensitivitySelect">
+              <option value="high">高（更频繁）</option>
+              <option value="medium" selected>标准</option>
+              <option value="low">低（省资源）</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="monitor-controls">
+          <button id="startButton" class="primary">开始监控</button>
+          <button id="stopButton" class="ghost" disabled>停止</button>
+          <button id="analyzeNowButton" class="ghost">立即重分析</button>
+          <button id="overlayToggle" class="ghost">显示识别框</button>
+          <label class="turn-check"><input id="autoApply" type="checkbox" checked> 自动更新下方结果</label>
+          <span id="monitorStats" class="monitor-stats">尚未开始</span>
+        </div>
+
+        <div id="monitorError" class="monitor-error" hidden></div>
+
+        <div class="monitor-bottom">
+          <div>
+            <h3>最近变化</h3>
+            <ul id="monitorLog" class="clean-list"><li>暂无</li></ul>
+          </div>
+          <p class="monitor-note">画面变化后才重新识别，避免重复计算；连续 15 秒无变化时做一次心跳复核。已按 4 张实机截图重新校准牌面模板，并自动对齐客户区/标题栏造成的垂直偏移。出手顺序固定为顺时针（你 → 左家 → 右家 → 你），右家恒为上家，跟牌目标据此推断并跳过已放弃的玩家；如与画面不符可在下方校正。正在编辑校正字段时自动暂停覆盖，编辑完成后恢复。若窗口捕获为黑屏，请切换为「屏幕区域」并把游戏窗口置于前台。</p>
+        </div>
+      </section>
+
+      <section class="panel capture-panel">
+        <div class="panel-title">
+          <div>
+            <span>01</span>
+            <h2>画面预览</h2>
+          </div>
+          <button id="clearButton" class="ghost">清空</button>
+        </div>
+
+        <label id="dropZone" class="drop-zone" for="fileInput">
+          <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+          <img id="preview" alt="游戏截图预览" hidden>
+          <div id="emptyState" class="empty-state">
+            <div class="upload-icon">⇧</div>
+            <strong>监控开启后自动显示实时画面</strong>
+            <span>也可选择或拖入截图作为备用输入（PNG / JPEG / WebP）</span>
+          </div>
+          <div id="liveTag" class="live-tag" hidden>● 实时画面</div>
+          <div id="loading" class="loading" hidden>
+            <span></span>
+            正在识别牌面与局势…
+          </div>
+        </label>
+
+        <div class="sample-row" aria-label="参考截图">
+          <span>参考图（备用）</span>
+          <button data-sample="1">对局中</button>
+          <button data-sample="2">夺权</button>
+          <button data-sample="3">地主领出</button>
+          <button data-sample="4">无法跟牌</button>
+        </div>
+
+        <div class="status-grid">
+          <div><small>行动阶段</small><strong id="stageText">—</strong></div>
+          <div><small>地主身份</small><strong id="landlordText">—</strong></div>
+          <div><small>跟牌目标</small><strong id="targetText">—</strong></div>
+          <div><small>顶部地主牌</small><strong id="topText">—</strong></div>
+        </div>
+        <p id="orderBasis" class="order-basis" hidden></p>
+      </section>
+
+      <section class="panel advice-panel">
+        <div class="panel-title">
+          <div>
+            <span>02</span>
+            <h2>下一手建议</h2>
+          </div>
+          <div id="legalCount" class="count-pill">—</div>
+        </div>
+
+        <div id="recommendation" class="recommendation empty">
+          <small>推荐操作</small>
+          <strong>等待实时画面</strong>
+          <p>监控开启并完成识别后，这里会显示出牌、放弃或保守核对建议。</p>
+        </div>
+
+        <div id="conditional" class="conditional" hidden></div>
+
+        <div class="insight-grid">
+          <div>
+            <h3>决策理由</h3>
+            <ul id="reasons" class="clean-list muted-list"><li>暂无</li></ul>
+          </div>
+          <div>
+            <h3>备选方案</h3>
+            <div id="alternatives" class="alternative-list"><p class="muted">暂无</p></div>
+          </div>
+        </div>
+
+        <div class="risk-box">
+          <h3>风险提示</h3>
+          <ul id="risks" class="clean-list"><li>暂无</li></ul>
+        </div>
+      </section>
+
+      <section class="panel recognition-panel">
+        <div class="panel-title">
+          <div>
+            <span>03</span>
+            <h2>识别与校正</h2>
+          </div>
+          <button id="reanalyzeButton" class="primary">按校正结果重新分析</button>
+        </div>
+
+        <div class="cards-section">
+          <div class="cards-header">
+            <h3>我的手牌</h3>
+            <span id="handConfidence">—</span>
+          </div>
+          <div id="handCards" class="card-strip"><span class="muted">暂无</span></div>
+          <label class="field">
+            <span>校正手牌（空格分隔；支持 大王 / 小王）</span>
+            <input id="handInput" placeholder="例如：大王 2 2 A A K Q J">
+          </label>
+        </div>
+
+        <div class="editor-grid">
+          <label class="field"><span>我的剩余牌数</span><input id="selfCount" type="number" min="0" max="20"></label>
+          <label class="field"><span>左家剩余牌数</span><input id="leftCount" type="number" min="0" max="20"></label>
+          <label class="field"><span>右家剩余牌数</span><input id="rightCount" type="number" min="0" max="20"></label>
+          <label class="field"><span>地主身份</span>
+            <select id="landlordSelect">
+              <option value="unknown">未知</option>
+              <option value="self">我</option>
+              <option value="left">左家</option>
+              <option value="right">右家</option>
+            </select>
+          </label>
+          <label class="field"><span>当前跟牌目标</span>
+            <select id="targetSelect">
+              <option value="none">无 / 由我领出</option>
+              <option value="left">左家出牌</option>
+              <option value="right">右家出牌</option>
+              <option value="unknown">无法确认</option>
+            </select>
+          </label>
+          <label class="field"><span>行动阶段</span>
+            <select id="stageSelect">
+              <option value="play">出牌</option>
+              <option value="bidding">夺权</option>
+              <option value="waiting">等待 / 预判</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="played-grid">
+          <div class="played-box">
+            <div class="played-head"><strong>左家出牌区</strong><span id="leftPass">—</span></div>
+            <div id="leftCards" class="card-strip compact"><span class="muted">无</span></div>
+            <input id="leftInput" placeholder="校正左家牌点，如 K K K 5">
+          </div>
+          <div class="played-box">
+            <div class="played-head"><strong>我的出牌区</strong><span id="selfPass">—</span></div>
+            <div id="selfCards" class="card-strip compact"><span class="muted">无</span></div>
+            <input id="selfInput" placeholder="校正我的可见出牌">
+          </div>
+          <div class="played-box">
+            <div class="played-head"><strong>右家出牌区</strong><span id="rightPass">—</span></div>
+            <div id="rightCards" class="card-strip compact"><span class="muted">无</span></div>
+            <input id="rightInput" placeholder="校正右家牌点">
+          </div>
+        </div>
+
+        <label class="turn-check"><input id="ownTurn" type="checkbox"> 当前按钮显示轮到我操作</label>
+
+        <div class="uncertainty-box">
+          <h3>不确定项</h3>
+          <ul id="uncertainties" class="clean-list"><li>暂无</li></ul>
+        </div>
+      </section>
+
+      <section class="panel calibration-panel">
+        <div class="panel-title">
+          <div>
+            <span>04</span>
+            <h2>截图导入校准</h2>
+          </div>
+          <span id="calStatus" class="badge idle">尚未导入校准</span>
+        </div>
+
+        <p class="cal-hint">导入一张实机截图并填写画面上<strong>正确的牌面</strong>，系统按真实取样位置裁出牌面模板、立即重建识别器，并把这张画面加入校准集供基线评估核对。牌面写法：<code>JC 9S</code>、<code>K♠ K♥</code> 或纯牌点 <code>J 9</code>；写花色会同时校准花色模板，省略花色则只校准牌点。</p>
+
+        <div class="cal-top">
+          <label id="calDrop" class="drop-zone compact" for="calFileInput">
+            <input id="calFileInput" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+            <img id="calPreview" alt="待校准截图" hidden>
+            <div id="calEmpty" class="empty-state">
+              <div class="upload-icon">⇧</div>
+              <strong>选择或拖入需要校准的截图</strong>
+              <span>与上方「画面预览」的导入相互独立</span>
+            </div>
+          </label>
+          <div class="cal-side">
+            <div class="cal-side-actions">
+              <button id="calUseCurrent" class="ghost">使用当前预览画面</button>
+              <button id="calPrefill" class="ghost">用识别结果预填</button>
+            </div>
+            <div class="cal-recognized">
+              <small>自动识别结果（用于核对差异）</small>
+              <p id="calRecognized">—</p>
+            </div>
+            <label class="turn-check"><input id="calTopHidden" type="checkbox"> 顶部三张为背面（未揭晓）</label>
+          </div>
+        </div>
+
+        <div class="cal-grid">
+          <label class="field wide"><span>正确手牌</span><input id="calHand" placeholder="例如：JC 9S 或 大王 2 2 A A"></label>
+          <label class="field"><span>顶部地主牌（三张）</span><input id="calTop" placeholder="例如：10D QH 2D；背面可留空"></label>
+          <label class="field"><span>左家出牌区</span><input id="calPlayedLeft" placeholder="例如：SJ；无牌可留空"></label>
+          <label class="field"><span>我的出牌区</span><input id="calPlayedSelf" placeholder="无牌可留空"></label>
+          <label class="field"><span>右家出牌区</span><input id="calPlayedRight" placeholder="例如：KS KH KC KD BJ"></label>
+          <label class="field"><span>我的剩余牌数</span><input id="calCountSelf" type="number" min="0" max="20"></label>
+          <label class="field"><span>左家剩余牌数</span><input id="calCountLeft" type="number" min="0" max="20"></label>
+          <label class="field"><span>右家剩余牌数</span><input id="calCountRight" type="number" min="0" max="20"></label>
+          <label class="field"><span>地主身份</span>
+            <select id="calLandlord">
+              <option value="unknown">未知</option>
+              <option value="self">我</option>
+              <option value="left">左家</option>
+              <option value="right">右家</option>
+            </select>
+          </label>
+          <label class="field"><span>行动阶段</span>
+            <select id="calStage">
+              <option value="play">出牌</option>
+              <option value="bidding">夺权</option>
+              <option value="waiting">等待 / 预判</option>
+            </select>
+          </label>
+          <label class="field"><span>当前跟牌目标</span>
+            <select id="calTarget">
+              <option value="none">无 / 由我领出</option>
+              <option value="left">左家出牌</option>
+              <option value="right">右家出牌</option>
+              <option value="unknown">无法确认</option>
+            </select>
+          </label>
+          <label class="field wide"><span>备注（可选）</span><input id="calNote" placeholder="例如：右侧弹出牌型表时的画面"></label>
+        </div>
+
+        <div class="cal-actions">
+          <button id="calSubmit" class="primary">提交校准并生成模板</button>
+          <span id="calMessage" class="cal-message"></span>
+        </div>
+        <div id="calResult" class="cal-result" hidden></div>
+      </section>
+    </main>
+
+    <footer>本工具仅做牌面整理与策略参考；请自行核对识别结果，并遵守游戏规则。</footer>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

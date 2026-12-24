@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>环带斗牌 · 游戏配置工具</title>
+<style>
+  :root {
+    --bg:#1e1f24; --panel:#2a2b31; --panel2:#33343b; --border:#3f4048;
+    --text:#e6e7ea; --muted:#9a9ba3; --accent:#4a9eff;
+    --green:#4cd07d; --red:#ff6b6b; --yellow:#f5c451; --orange:#ff9d5c;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+    background:var(--bg); color:var(--text); height:100vh; display:flex;
+    flex-direction:column; overflow:hidden; }
+  header { padding:10px 16px; background:var(--panel);
+    border-bottom:1px solid var(--border); display:flex; align-items:center; gap:14px; flex-shrink:0; }
+  header h1 { font-size:16px; }
+  header .sub { color:var(--muted); font-size:12px; }
+  #activeBadge { margin-left:auto; font-size:12px; color:var(--green);
+    border:1px solid #2e5c42; background:#1c2b22; padding:3px 10px; border-radius:999px; }
+  .main { flex:1; display:flex; min-height:0; }
+  aside.left { width:230px; background:var(--panel); border-right:1px solid var(--border);
+    padding:12px; overflow-y:auto; flex-shrink:0; }
+  aside.right { width:400px; background:var(--panel); border-left:1px solid var(--border);
+    padding:12px; overflow-y:auto; flex-shrink:0; }
+  section.center { flex:1; display:flex; flex-direction:column; min-width:0; }
+  h2 { font-size:13px; color:var(--accent); margin-bottom:8px; font-weight:600; }
+  .profile-item { display:flex; align-items:center; gap:6px; padding:8px;
+    background:var(--panel2); border:1px solid var(--border); border-radius:6px;
+    margin-bottom:6px; cursor:pointer; font-size:13px; }
+  .profile-item:hover { background:#3d3e46; }
+  .profile-item.current { border-color:var(--accent); }
+  .profile-item .nm { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .profile-item .tag-act { font-size:10px; color:var(--green); border:1px solid #2e5c42;
+    padding:1px 5px; border-radius:3px; flex-shrink:0; }
+  button { background:var(--panel2); color:var(--text); border:1px solid var(--border);
+    border-radius:6px; padding:6px 11px; font-size:12px; cursor:pointer; }
+  button:hover { background:#3d3e46; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.primary:hover { background:#3d8ae0; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  input,select,textarea { background:var(--panel2); color:var(--text); border:1px solid var(--border);
+    border-radius:5px; padding:4px 7px; font-size:12px; font-family:inherit; }
+  input[type=number] { width:56px; }
+  .row { display:flex; gap:6px; align-items:center; margin-bottom:6px; }
+  .toolbar { display:flex; align-items:center; gap:8px; padding:8px 12px;
+    background:var(--panel); border-bottom:1px solid var(--border); flex-shrink:0; flex-wrap:wrap; }
+  .file-btn { position:relative; overflow:hidden; background:var(--panel2);
+    border:1px solid var(--border); border-radius:6px; padding:6px 11px; font-size:12px; cursor:pointer; }
+  .file-btn input { position:absolute; inset:0; opacity:0; cursor:pointer; }
+  .canvas-wrap { flex:1; display:flex; align-items:center; justify-content:center;
+    background:#141518; min-height:0; overflow:auto; padding:10px; }
+  canvas { display:block; background:#0d0e11; box-shadow:0 0 0 1px var(--border); cursor:crosshair; }
+  .hint { font-size:12px; color:var(--muted); line-height:1.6; }
+  .field { margin-bottom:9px; }
+  .field label { display:block; font-size:11px; color:var(--muted); margin-bottom:3px; }
+  .roi-row { display:flex; align-items:center; gap:4px; padding:5px 6px;
+    background:var(--panel2); border:1px solid var(--border); border-radius:5px; margin-bottom:4px; }
+  .roi-row.active { border-color:var(--accent); background:#2b3646; }
+  .roi-row .nm { flex:1; font-size:12px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .roi-dot { width:9px; height:9px; border-radius:50%; flex-shrink:0; }
+  .roi-row input { width:46px; font-size:11px; padding:2px 4px; }
+  .sect { margin:12px 0 6px; font-size:12px; color:var(--muted); border-top:1px solid var(--border); padding-top:8px; }
+  details summary { cursor:pointer; font-size:12px; color:var(--muted); padding:4px 0; }
+  .toast { position:fixed; bottom:18px; left:50%; transform:translateX(-50%);
+    background:var(--panel2); border:1px solid var(--border); border-radius:8px;
+    padding:8px 18px; font-size:13px; opacity:0; pointer-events:none; transition:opacity .25s; z-index:99; }
+  .toast.show { opacity:1; }
+  .ai-note { font-size:11px; color:var(--yellow); margin-top:4px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>环带斗牌 · 游戏配置工具</h1>
+  <span class="sub">切换 / 新建 / 编辑游戏布局配置 · 本地视觉模型辅助定位</span>
+  <span id="activeBadge">加载中…</span>
+</header>
+
+<div class="main">
+  <aside class="left">
+    <h2>游戏配置</h2>
+    <div id="profileList"></div>
+    <div class="row" style="margin-top:10px">
+      <input id="newName" placeholder="新配置名" style="flex:1">
+      <button id="newBtn">新建</button>
+    </div>
+    <div class="hint">点配置名加载；点「设为当前」切换生效配置（重启识别服务后生效）。</div>
+    <div class="sect">操作</div>
+    <div class="row"><button id="saveBtn" class="primary" style="flex:1">保存配置</button>
+      <button id="saveActBtn" style="flex:1">保存并设为当前</button></div>
+    <div class="row"><button id="activateBtn" style="flex:1">设为当前</button>
+      <button id="deleteBtn" style="flex:1">删除</button></div>
+  </aside>
+
+  <section class="center">
+    <div class="toolbar">
+      <label class="file-btn">上传游戏截图<input type="file" id="shotInput" accept="image/*"></label>
+      <button id="aiBtn">🤖 AI 辅助定位</button>
+      <button id="detectBtn">程序自动检测</button>
+      <span class="hint" id="toolMsg"></span>
+    </div>
+    <div class="canvas-wrap"><canvas id="canvas" width="960" height="540"></canvas></div>
+    <div style="padding:6px 12px; background:var(--panel); border-top:1px solid var(--border);" class="hint">
+      选中右侧某个区域（蓝框）后，在画面上按住拖拽可重画该区域；也可直接改数字。
+      <span id="imgInfo" style="margin-left:10px"></span>
+    </div>
+  </section>
+
+  <aside class="right">
+    <h2>配置详情</h2>
+    <div class="field"><label>配置名（文件名）</label><input id="cfgName" style="width:100%"></div>
+    <div class="field"><label>说明</label><input id="cfgDesc" style="width:100%"></div>
+    <div class="field"><label>模板目录（相对项目根目录）</label><input id="cfgTplDir" style="width:100%"></div>
+    <div class="grid2">
+      <div class="field"><label>参考宽</label><input type="number" id="refW"></div>
+      <div class="field"><label>参考高</label><input type="number" id="refH"></div>
+    </div>
+    <div class="sect">区域坐标（像素，参考分辨率下）</div>
+    <div id="roiList"></div>
+    <div class="sect">牌面参数（card_settings）</div>
+    <div id="cardSettings"></div>
+  </aside>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  const $ = (id) => document.getElementById(id);
+  const canvas = $('canvas'), ctx = canvas.getContext('2d');
+
+  const ROI_FIELDS = [
+    {key:'hand_roi',        label:'手牌区',           path:['hand_roi'],                 color:'#4cd07d'},
+    {key:'top_roi',         label:'顶部底牌',         path:['top_roi'],                  color:'#ffb84d'},
+    {key:'play_opponent',   label:'对手出牌区',       path:['play_rois','right'],        color:'#4a9eff'},
+    {key:'play_self',       label:'自己出牌区',       path:['play_rois','self'],         color:'#38d6d6'},
+    {key:'count_left',      label:'左家牌数',         path:['count_rois','left'],        color:'#ff7b9c'},
+    {key:'count_right',     label:'右家牌数',         path:['count_rois','right'],       color:'#ff7b9c'},
+    {key:'count_self',      label:'自己牌数',         path:['count_rois','self'],        color:'#ff7b9c'},
+    {key:'landlord_self',   label:'地主徽章·自己',    path:['landlord_badge_rois','self'],  color:'#ffd54a'},
+    {key:'landlord_left',   label:'地主徽章·左家',    path:['landlord_badge_rois','left'],  color:'#ffd54a'},
+    {key:'landlord_right',  label:'地主徽章·右家',    path:['landlord_badge_rois','right'], color:'#ffd54a'},
+    {key:'hand_zoom_crop',  label:'手牌放大区(AI)',   path:['hand_zoom_crop'],             color:'#b48cff'},
+  ];
+
+  let profiles = [], activeName = '', cfg = null, cfgName = '';
+  let img = null;            // 当前截图（Image/Canvas）
+  let imgW = 0, imgH = 0;    // 截图原始尺寸
+  let scale = 1;
+  let activeRoi = null;      // 当前选中的 roi key
+  let drag = null;
+
+  // ---------- 小工具 ----------
+  const getPath = (obj, path) => path.reduce((o,k)=> (o && o[k]!==undefined ? o[k] : undefined), obj);
+  const setPath = (obj, path, val) => {
+    let o = obj;
+    for (let i=0;i<path.length-1;i++){ if (!o[path[i]] || typeof o[path[i]]!=='object') o[path[i]]={}; o = o[path[i]]; }
+    o[path[path.length-1]] = val;
+  };
+  let toastTimer;
+  function toast(msg, isErr){
+    const t=$('toast'); t.textContent=msg;
+    t.style.borderColor = isErr ? 'var(--red)' : 'var(--border)';
+    t.classList.add('show'); clearTimeout(toastTimer);
+    toastTimer = setTimeout(()=>t.classList.remove('show'), 2600);
+  }
+  async function api(url, opt){ const r = await fetch(url, opt); return await r.json(); }
+  const postJSON = (url, body) => api(url, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+
+  // ---------- 配置列表 ----------
+  async function loadProfiles(select){
+    const data = await api('/api/profiles');
+    profiles = data.profiles || []; activeName = data.active || '';
+    $('activeBadge').textContent = '当前生效：' + activeName;
+    const box = $('profileList'); box.innerHTML='';
+    profiles.forEach(p=>{
+      const d = document.createElement('div');
+      d.className = 'profile-item' + (p.name===cfgName ? ' current' : '');
+      d.innerHTML = `<span class="nm">${p.name}</span>${p.active?'<span class="tag-act">当前</span>':''}`;
+      d.addEventListener('click', ()=> loadConfig(p.name));
+      box.appendChild(d);
+    });
+    if (select) loadConfig(select);
+  }
+
+  // ---------- 加载配置 ----------
+  async function loadConfig(name){
+    const data = await api('/api/profile?name=' + encodeURIComponent(name));
+    if (data.error){ toast(data.error, true); return; }
+    cfg = data.config; cfgName = data.name || name;
+    fillForm();
+    loadProfiles();
+    draw();
+  }
+
+  function fillForm(){
+    $('cfgName').value = cfgName;
+    $('cfgDesc').value = cfg.description || '';
+    $('cfgTplDir').value = cfg.template_dir || 'assets/templates';
+    $('refW').value = cfg.reference?.w || 1920;
+    $('refH').value = cfg.reference?.h || 1080;
+    renderRoiList();
+    renderCardSettings();
+  }
+
+  // ---------- ROI 列表 ----------
+  function renderRoiList(){
+    const box = $('roiList'); box.innerHTML='';
+    ROI_FIELDS.forEach((f, idx)=>{
+      const v = getPath(cfg, f.path) || [0,0,0,0];
+      const row = document.createElement('div');
+      row.className = 'roi-row' + (activeRoi===f.key ? ' active' : '');
+      row.dataset.key = f.key;
+      row.innerHTML = `<span class="roi-dot" style="background:${f.color}"></span>
+        <span class="nm" title="${f.key}">${f.label}</span>
+        <input type="number" data-i="0" value="${v[0]||0}">
+        <input type="number" data-i="1" value="${v[1]||0}">
+        <input type="number" data-i="2" value="${v[2]||0}">
+        <input type="number" data-i="3" value="${v[3]||0}">`;
+      row.addEventListener('click', (e)=>{
+        if (e.target.tagName==='INPUT') return;
+        activeRoi = (activeRoi===f.key)? null : f.key;
+        renderRoiList(); draw();
+      });
+      row.querySelectorAll('input').forEach(inp=>{
+        inp.addEventListener('change', ()=>{
+          const arr = [0,1,2,3].map(i=> Number(row.querySelector(`input[data-i="${i}"]`).value)||0);
+          setPath(cfg, f.path, arr); draw();
+        });
+      });
+      box.appendChild(row);
+    });
+  }
+
+  // ---------- card_settings ----------
+  const CS_FIELDS = { 'hand':['full','min_step','rank_top_offset','suit_delta','max'],
+                      'top':['full','min_step','rank_top_offset','suit_delta','max'],
+                      'table':['full','min_step','rank_top_offset','suit_delta','max'] };
+  function renderCardSettings(){
+    const box = $('cardSettings'); box.innerHTML='';
+    const cs = cfg.card_settings || {};
+    ['hand','top','table'].forEach(profile=>{
+      const d = document.createElement('details');
+      const t = cs[profile] || {};
+      const sum = document.createElement('summary');
+      sum.textContent = `${profile}  (full ${t.full ?? '-'}, step ${t.min_step ?? '-'})`;
+      d.appendChild(sum);
+      const wrap = document.createElement('div'); wrap.className='grid2'; wrap.style.marginTop='6px';
+      CS_FIELDS[profile].forEach(f=>{
+        const fw = document.createElement('div'); fw.className='field';
+        fw.innerHTML = `<label>${f}</label><input type="number" step="any" value="${t[f] ?? ''}">`;
+        fw.querySelector('input').addEventListener('change', (e)=>{
+          if (!cfg.card_settings) cfg.card_settings = {};
+          if (!cfg.card_settings[profile]) cfg.card_settings[profile] = {};
+          cfg.card_settings[profile][f] = Number(e.target.value);
+        });
+        wrap.appendChild(fw);
+      });
+      d.appendChild(wrap);
+      box.appendChild(d);
+    });
+  }
+
+  // ---------- 画布绘制 ----------
+  function draw(){
+    if (!img){ ctx.clearRect(0,0,canvas.width,canvas.height); return; }
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    if (!cfg) return;
+    ROI_FIELDS.forEach(f=>{
+      const v = getPath(cfg, f.path); if (!v || v.length<4) return;
+      const x=v[0]*scale, y=v[1]*scale, w=(v[2]-v[0])*scale, h=(v[3]-v[1])*scale;
+      if (w<=0 || h<=0) return;
+      ctx.strokeStyle = f.color;
+      ctx.lineWidth = (f.key===activeRoi) ? 3 : 1.5;
+      ctx.globalAlpha = (f.key===activeRoi) ? 1 : 0.85;
+      ctx.strokeRect(x,y,w,h);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = f.color;
+      ctx.font = '12px sans-serif';
+      ctx.fillText(f.label, x+2, Math.max(12, y-4));
+    });
+    if (drag){
+      const x=Math.min(drag.x0,drag.x1)*scale, y=Math.min(drag.y0,drag.y1)*scale;
+      const w=Math.abs(drag.x1-drag.x0)*scale, h=Math.abs(drag.y1-drag.y0)*scale;
+      ctx.strokeStyle = '#fff'; ctx.lineWidth=2; ctx.setLineDash([6,4]); ctx.strokeRect(x,y,w,h); ctx.setLineDash([]);
+    }
+  }
+
+  // ---------- 截图 ----------
+  $('shotInput').addEventListener('change', (e)=>{
+    const file = e.target.files[0]; if (!file) return;
+    const url = URL.createObjectURL(file);
+    const im = new Image();
+    im.onload = ()=>{
+      img = im; imgW = im.naturalWidth; imgH = im.naturalHeight;
+      scale = Math.min(canvas.width/imgW, canvas.height/imgH);
+      draw();
+      $('imgInfo').textContent = `截图 ${imgW}×${imgH}`;
+      toast(`已加载截图 ${imgW}×${imgH}`);
+    };
+    im.src = url;
+  });
+
+  function dataURL(){
+    if (!img) return null;
+    const c = document.createElement('canvas'); c.width = imgW; c.height = imgH;
+    c.getContext('2d').drawImage(img, 0, 0, imgW, imgH);
+    return c.toDataURL('image/jpeg', 0.9);
+  }
+
+  // ---------- 拖拽画框 ----------
+  function toImg(e){
+    const r = canvas.getBoundingClientRect();
+    return { x: (e.clientX-r.left)/scale, y: (e.clientY-r.top)/scale };
+  }
+  canvas.addEventListener('mousedown', (e)=>{
+    if (!img || !activeRoi) return;
+    const p = toImg(e); drag = {x0:p.x, y0:p.y, x1:p.x, y1:p.y};
+  });
+  canvas.addEventListener('mousemove', (e)=>{ if(!drag) return; const p=toImg(e); drag.x1=p.x; drag.y1=p.y; draw(); });
+  canvas.addEventListener('mouseup', (e)=>{
+    if (!drag) return;
+    const p = toImg(e); drag.x1=p.x; drag.y1=p.y;
+    const f = ROI_FIELDS.find(x=>x.key===activeRoi);
+    const box = [Math.round(Math.min(drag.x0,drag.x1)), Math.round(Math.min(drag.y0,drag.y1)),
+                 Math.round(Math.max(drag.x0,drag.x1)), Math.round(Math.max(drag.y0,drag.y1))];
+    drag = null;
+    if (f && box[2]-box[0] > 3 && box[3]-box[1] > 3){
+      // 按参考分辨率比例换算
+      const sx=(cfg.reference?.w||1920)/imgW, sy=(cfg.reference?.h||1080)/imgH;
+      const scaled = [Math.round(box[0]*sx), Math.round(box[1]*sy), Math.round(box[2]*sx), Math.round(box[3]*sy)];
+      setPath(cfg, f.path, scaled);
+      renderRoiList(); draw();
+      toast(`已更新 ${f.label}: [${scaled.join(', ')}]`);
+    } else draw();
+  });
+
+  // ---------- AI / 自动检测 ----------
+  async function applyLayout(layout){
+    if (!layout || !Object.keys(layout).length){ toast('没有可用结果', true); return; }
+    const map = {};
+    ROI_FIELDS.forEach(f=> map[f.key]=f);
+    let n = 0;
+    Object.entries(layout).forEach(([k,v])=>{
+      const f = map[k];
+      if (f && Array.isArray(v) && v.length===4){
+        setPath(cfg, f.path, v.map(x=>Math.round(x))); n++;
+      }
+    });
+    renderRoiList(); draw();
+    toast(`已填入 ${n} 个区域，可在画面上拖拽微调`);
+  }
+
+  $('aiBtn').addEventListener('click', async ()=>{
+    if (!img){ toast('请先上传截图', true); return; }
+    if (!cfg){ toast('请先选择配置', true); return; }
+    $('aiBtn').disabled = true; $('aiBtn').textContent = '识别中…';
+    $('toolMsg').textContent = '正在调用本地视觉模型推断布局（约 5~15 秒）…';
+    try{
+      const out = await postJSON('/api/ai-layout', {image: dataURL()});
+      if (out.error){ toast(out.error, true); $('toolMsg').textContent = out.error; return; }
+      await applyLayout(out.layout);
+      $('toolMsg').textContent = 'AI 定位完成（坐标是模型估计值，请用拖拽或数字微调）';
+    }catch(e){ toast('调用失败: '+e.message, true); }
+    finally{ $('aiBtn').disabled=false; $('aiBtn').textContent='🤖 AI 辅助定位'; }
+  });
+
+  $('detectBtn').addEventListener('click', async ()=>{
+    if (!img){ toast('请先上传截图', true); return; }
+    if (!cfg){ toast('请先选择配置', true); return; }
+    try{
+      const out = await postJSON('/api/detect-layout', {image: dataURL()});
+      if (out.error){ toast(out.error, true); return; }
+      await applyLayout(out.layout);
+      $('toolMsg').textContent = '程序自动检测完成（基于白色牌面投影）';
+    }catch(e){ toast('检测失败: '+e.message, true); }
+  });
+
+  // ---------- 保存 / 切换 / 新建 / 删除 ----------
+  function collectCfg(){
+    const c = JSON.parse(JSON.stringify(cfg));
+    c.name = $('cfgName').value.trim() || c.name || '未命名';
+    c.description = $('cfgDesc').value.trim();
+    c.template_dir = $('cfgTplDir').value.trim() || 'assets/templates';
+    c.reference = {w: Number($('refW').value)||1920, h: Number($('refH').value)||1080};
+    return c;
+  }
+
+  async function saveConfig(){
+    const c = collectCfg(); const name = encodeURIComponent(c.name);
+    const out = await api('/api/profile?name='+name, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name:c.name, config:c})});
+    if (out.error){ toast(out.error, true); return false; }
+    cfg = c; cfgName = c.name; toast('已保存：' + c.name);
+    loadProfiles(); return true;
+  }
+  $('saveBtn').addEventListener('click', saveConfig);
+  $('saveActBtn').addEventListener('click', async ()=>{
+    if (await saveConfig()){ const out = await postJSON('/api/activate', {name: cfgName}); if (out.ok) { toast('已保存并设为当前：'+out.active); loadProfiles(); } }
+  });
+  $('activateBtn').addEventListener('click', async ()=>{
+    if (!cfgName){ toast('请先选择配置', true); return; }
+    const out = await postJSON('/api/activate', {name: cfgName});
+    if (out.error){ toast(out.error, true); return; }
+    toast('已设为当前：' + out.active + '（重启识别服务生效）');
+    loadProfiles();
+  });
+  $('deleteBtn').addEventListener('click', async ()=>{
+    if (!cfgName){ return; }
+    if (!confirm(`确定删除配置「${cfgName}」？`)) return;
+    const out = await postJSON('/api/delete', {name: cfgName});
+    if (out.error){ toast(out.error, true); return; }
+    toast('已删除：' + cfgName); cfg=null; cfgName=''; loadProfiles();
+  });
+  $('newBtn').addEventListener('click', async ()=>{
+    const name = $('newName').value.trim();
+    if (!name){ toast('请输入新配置名', true); return; }
+    const base = cfg ? JSON.parse(JSON.stringify(cfg)) : {};
+    base.name = name;
+    if (!base.description) base.description = '新建配置';
+    const out = await api('/api/profile?name='+encodeURIComponent(name), {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name, config: base})});
+    if (out.error){ toast(out.error, true); return; }
+    $('newName').value=''; toast('已新建：' + name); loadConfig(name);
+  });
+
+  // ---------- 启动 ----------
+  (async function init(){
+    await loadProfiles();
+    if (profiles.length && !cfg){ await loadConfig(activeName || profiles[0].name); }
+  })();
+})();
+</script>
+</body>
+</html>
