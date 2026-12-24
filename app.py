@@ -17,6 +17,7 @@ import calibration_service
 import window_capture
 from advisor import advise
 from image_io import imread
+from llm_comment import CommentAssistant
 from monitor import WindowMonitor
 from recognizer import ScreenshotRecognizer, render_overlay
 from rules import classify, parse_cards, validate_card_set
@@ -110,10 +111,12 @@ def analyze_image(image: np.ndarray) -> dict:
     state = result["state"]
     high = [item for item in result["uncertainties"] if item.get("severity") == "high"]
     state["advice"] = build_advice(state, result["uncertainties"], bool(high))
+    COMMENTS.request(state, state["advice"])
     return result
 
 
 MONITOR = WindowMonitor(analyze_image)
+COMMENTS = CommentAssistant()
 
 
 def normalize_manual_state(payload: dict) -> tuple[dict | None, list[dict]]:
@@ -205,6 +208,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/calibrate/status":
             self._send_json(calibration_service.status())
+            return
+        if path == "/api/llm-comment":
+            self._send_json(COMMENTS.status())
             return
         if path == "/api/monitor/frame":
             frame = MONITOR.frame()
@@ -321,7 +327,22 @@ class Handler(BaseHTTPRequestHandler):
                 state["advice"] = build_advice(state, errors, any(error["severity"] == "high" for error in errors))
                 result = {"state": state, "uncertainties": errors, "diagnostics": {"manual": True}}
                 LAST_MANUAL["result"] = result
+                COMMENTS.request(state, state["advice"], force=True)
                 self._send_json(result)
+                return
+            if path == "/api/llm-comment/config":
+                self._send_json(COMMENTS.configure(
+                    enabled=payload.get("enabled"),
+                    model=payload.get("model"),
+                    timeout=payload.get("timeout"),
+                ))
+                return
+            if path == "/api/llm-comment/refresh":
+                cached = LAST_MANUAL.get("result") or MONITOR.status().get("result") or {}
+                cached_state = cached.get("state") or {}
+                cached_advice = cached_state.get("advice") or {}
+                COMMENTS.request(cached_state, cached_advice, force=True)
+                self._send_json(COMMENTS.status())
                 return
             self._send_json({"error": "接口不存在"}, 404)
         except (ValueError, json.JSONDecodeError) as error:

@@ -45,6 +45,7 @@ REQUIRED_FILES = [
     "app.py",
     "game_profile.py",
     "image_io.py",
+    "llm_comment.py",
     "recognizer.py",
     "AI牌面识别.py",
     "视频校准工具/视频校准工具.html",

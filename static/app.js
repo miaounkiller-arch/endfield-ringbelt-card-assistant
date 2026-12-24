@@ -11,6 +11,7 @@ const state = {
   showOverlay: false,
   calData: null,
   calRecognized: null,
+  llmCommentEnabled: false,
 };
 
 const seatName = { self: "你", left: "左家", right: "右家", unknown: "未知", none: "无 / 领出" };
@@ -430,9 +431,83 @@ function renderMonitor(status) {
   }
 }
 
+/* ---------------- 本地模型短点评（异步、可选） ---------------- */
+
+function renderComment(status) {
+  if (!status) return;
+  state.llmCommentEnabled = Boolean(status.enabled);
+  $("llmCommentToggle").checked = Boolean(status.enabled);
+  $("llmCommentModel").disabled = !status.enabled;
+  if (document.activeElement !== $("llmCommentModel") && status.model) {
+    $("llmCommentModel").value = status.model;
+  }
+  const box = $("llmComment");
+  box.hidden = !status.enabled;
+  $("llmCommentRefresh").hidden = !status.enabled || !state.current;
+  if (!status.enabled) return;
+
+  const badge = $("llmCommentBadge");
+  const text = $("llmCommentText");
+  const meta = $("llmCommentMeta");
+  if (status.comment?.text) {
+    badge.className = "badge live";
+    badge.textContent = "已生成";
+    text.className = "";
+    text.textContent = `“${status.comment.text}”`;
+    meta.textContent = `由 ${status.comment.model || status.model} 生成 · 仅供参考，以规则建议为准`;
+  } else if (status.pending) {
+    badge.className = "badge paused";
+    badge.textContent = "生成中";
+    text.className = "muted";
+    text.textContent = "本地模型正在补充策略点评…不影响上方规则建议。";
+    meta.textContent = "";
+  } else if (status.error) {
+    badge.className = "badge paused";
+    badge.textContent = "已回退规则";
+    text.className = "muted";
+    text.textContent = status.error;
+    meta.textContent = "";
+  } else {
+    badge.className = "badge idle";
+    badge.textContent = "等待局面";
+    text.className = "muted";
+    text.textContent = "识别到新的局面后自动生成一句点评。";
+    meta.textContent = "";
+  }
+}
+
+async function pushCommentConfig() {
+  const payload = {
+    enabled: $("llmCommentToggle").checked,
+    model: $("llmCommentModel").value.trim() || "qwen2.5:3b-instruct",
+  };
+  try {
+    renderComment(await postJSON("/api/llm-comment/config", payload));
+  } catch (error) {
+    $("monitorError").hidden = false;
+    $("monitorError").textContent = `短点评设置失败：${error.message}`;
+  }
+}
+
+$("llmCommentToggle").addEventListener("change", pushCommentConfig);
+$("llmCommentModel").addEventListener("change", pushCommentConfig);
+$("llmCommentRefresh").addEventListener("click", async () => {
+  try {
+    renderComment(await postJSON("/api/llm-comment/refresh", {}));
+  } catch (error) {
+    $("monitorError").hidden = false;
+    $("monitorError").textContent = `短点评生成失败：${error.message}`;
+  }
+});
+
 async function pollStatus() {
   try {
-    renderMonitor(await getJSON("/api/monitor/status"));
+    const [status, comment] = await Promise.all([
+      getJSON("/api/monitor/status"),
+      getJSON("/api/llm-comment"),
+    ]);
+    renderMonitor(status);
+    renderComment(comment);
   } catch (error) {
     $("monitorBadge").className = "badge idle";
     $("monitorBadge").textContent = "服务未响应";
@@ -501,6 +576,7 @@ $("analyzeNowButton").addEventListener("click", async () => {
 });
 
 loadWindows().then(pollStatus);
+getJSON("/api/llm-comment").then(renderComment).catch(() => {});
 state.pollTimer = setInterval(pollStatus, 800);
 
 /* ---------------- 截图导入校准 ---------------- */

@@ -150,6 +150,15 @@ h3 { font-size: 14px; color: #d9e2d8; }
 .recommendation.pass { border-color: rgba(255,138,117,.35); background: linear-gradient(135deg, #442b27, #18231f); }
 .conditional { margin-top: 12px; padding: 14px 16px; border-left: 3px solid var(--warning); border-radius: 12px; background: rgba(230,185,92,.09); color: #f1dfb6; line-height: 1.6; }
 
+.llm-model { width: 168px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-soft); color: var(--text); font-size: 12px; }
+.llm-model:disabled { opacity: .45; }
+.llm-comment { margin-top: 12px; padding: 12px 16px; border: 1px solid rgba(145,200,93,.28); border-left: 3px solid var(--accent); border-radius: 12px; background: rgba(145,200,93,.07); }
+.llm-comment-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.llm-comment-head h3 { margin: 0; font-size: 14px; }
+.llm-comment p { margin: 8px 0 0; font-size: 13px; line-height: 1.6; color: #dbe6d6; }
+.llm-comment p.muted { color: var(--muted); }
+.llm-comment .ghost { margin-top: 8px; padding: 4px 10px; font-size: 12px; }
+
 .insight-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; }
 .clean-list { list-style: none; padding: 0; margin: 12px 0 0; }
 .clean-list li { position: relative; padding: 8px 0 8px 18px; line-height: 1.55; }

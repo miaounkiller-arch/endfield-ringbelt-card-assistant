@@ -78,6 +78,8 @@
           <button id="analyzeNowButton" class="ghost">立即重分析</button>
           <button id="overlayToggle" class="ghost">显示识别框</button>
           <label class="turn-check"><input id="autoApply" type="checkbox" checked> 自动更新下方结果</label>
+          <label class="turn-check" title="仅在规则引擎算出合法推荐后，异步调用本地 Ollama 文本模型补一句策略点评；默认关闭"><input id="llmCommentToggle" type="checkbox"> 本地模型短点评</label>
+          <input id="llmCommentModel" class="llm-model" value="qwen2.5:3b-instruct" title="本地 Ollama 文本模型名" aria-label="本地模型名">
           <span id="monitorStats" class="monitor-stats">尚未开始</span>
         </div>
 
@@ -149,6 +151,16 @@
         </div>
 
         <div id="conditional" class="conditional" hidden></div>
+
+        <div id="llmComment" class="llm-comment" hidden>
+          <div class="llm-comment-head">
+            <h3>本地模型短点评</h3>
+            <span id="llmCommentBadge" class="badge idle">未启用</span>
+          </div>
+          <p id="llmCommentText" class="muted">仅点评规则推荐，不替规则决定出牌。</p>
+          <small id="llmCommentMeta" class="muted"></small>
+          <button id="llmCommentRefresh" class="ghost" hidden>重新生成</button>
+        </div>
 
         <div class="insight-grid">
           <div>
