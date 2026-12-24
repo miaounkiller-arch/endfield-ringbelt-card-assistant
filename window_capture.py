@@ -14,7 +14,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from image_io import imread
+from image_io import anonymize_ids, imread
 
 ROOT = Path(__file__).resolve().parent
 SAMPLES = ROOT / "samples"
@@ -368,7 +368,8 @@ def demo_frame(index: int) -> np.ndarray:
     image = imread(str(path), cv2.IMREAD_COLOR)
     if image is None:
         raise ValueError(f"演示画面缺失：{path}")
-    return image
+    # 演示画面会展示在页面与说明中，统一对玩家 ID 打码；原始校准截图不改动。
+    return anonymize_ids(image)
 
 
 def platform_info() -> dict:
