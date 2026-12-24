@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>环带斗牌牌面校准工具</title>
+<style>
+  :root {
+    --bg: #1e1f24;
+    --panel: #2a2b31;
+    --panel2: #33343b;
+    --border: #3f4048;
+    --text: #e6e7ea;
+    --muted: #9a9ba3;
+    --accent: #4a9eff;
+    --green: #4cd07d;
+    --red: #ff6b6b;
+    --yellow: #f5c451;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--text);
+    height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+  }
+  header {
+    padding: 10px 16px; background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 12px; flex-shrink: 0;
+  }
+  header h1 { font-size: 16px; font-weight: 600; }
+  header .sub { color: var(--muted); font-size: 12px; }
+  .main { flex: 1; display: flex; min-height: 0; }
+  .left { flex: 1; display: flex; flex-direction: column; min-width: 0; position: relative; }
+  .canvas-wrap {
+    flex: 1; position: relative; overflow: auto;
+    display: flex; align-items: center; justify-content: center;
+    background: #141518;
+  }
+  canvas { display: block; cursor: crosshair; box-shadow: 0 0 0 1px var(--border); }
+  .right {
+    width: 360px; background: var(--panel); border-left: 1px solid var(--border);
+    display: flex; flex-direction: column; overflow-y: auto; flex-shrink: 0;
+  }
+  .right section { padding: 14px 16px; border-bottom: 1px solid var(--border); }
+  .right h2 { font-size: 13px; font-weight: 600; margin-bottom: 10px; color: var(--accent); }
+  .controls {
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+    padding: 10px 16px; background: var(--panel); border-top: 1px solid var(--border); flex-shrink: 0;
+  }
+  button {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 7px 14px; font-size: 13px; cursor: pointer;
+    transition: background .15s;
+  }
+  button:hover { background: #3d3e46; }
+  button:active { background: #46474f; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: #3d8ae0; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .file-btn { position: relative; overflow: hidden; }
+  .file-btn input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .frame-info { font-size: 13px; color: var(--muted); }
+  input[type=text], input[type=number], select {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 6px 10px; font-size: 13px; width: 100%;
+  }
+  .field { margin-bottom: 10px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .box-list { display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto; }
+  .box-item {
+    display: flex; align-items: center; gap: 8px; padding: 8px;
+    background: var(--panel2); border-radius: 6px; border: 1px solid var(--border);
+  }
+  .box-item .label { flex: 1; font-size: 13px; }
+  .box-item .label .coord { color: var(--muted); font-size: 11px; }
+  .box-item button { padding: 4px 8px; font-size: 12px; }
+  .hint { font-size: 12px; color: var(--muted); line-height: 1.6; }
+  .hint b { color: var(--yellow); }
+  .tag { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 11px; margin-right: 4px; }
+  .tag.rank { background: #2d4a6b; color: #8ec5ff; }
+  .tag.joker { background: #5a3d2d; color: #ffb88a; }
+  .badge { font-size: 12px; color: var(--green); }
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 20px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .3s;
+    z-index: 100;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>环带斗牌牌面校准工具</h1>
+  <span class="sub">打开视频 → 逐帧浏览 → 框选牌面 → 输入牌点 → 导出模板</span>
+</header>
+
+<div class="main">
+  <div class="left">
+    <div class="canvas-wrap" id="canvasWrap">
+      <canvas id="canvas"></canvas>
+    </div>
+    <div class="controls">
+      <button class="file-btn" id="openBtn">打开视频<input type="file" id="fileInput" accept="video/*"></button>
+      <button id="prevBtn" title="上一帧">◀ 上一帧</button>
+      <button id="nextBtn" title="下一帧">下一帧 ▶</button>
+      <button id="playBtn">播放</button>
+      <button id="step5Btn">+5帧</button>
+      <button id="step30Btn">+30帧</button>
+      <span class="frame-info">fps</span>
+      <input type="number" id="fpsInput" value="60" min="1" max="240" style="width:60px" title="视频帧率，用于逐帧步进">
+      <span class="frame-info" id="frameInfo">未加载视频</span>
+    </div>
+  </div>
+
+  <div class="right">
+    <section>
+      <h2>操作说明</h2>
+      <div class="hint">
+        1. <b>打开视频</b>，用下方按钮逐帧定位（fps 设为录屏帧率）。<br>
+        2. 在画面上<b>按住鼠标拖拽</b>框选一张牌的角标（rank 数字/字母）。<br>
+        3. 右侧输入正确<b>牌点</b>（如 3、10、J、A、2、大王、小王），点<b>保存</b>。<br>
+        4. 全部标完后点<b>导出模板包</b>，得到 PNG 模板 + 标注清单。<br>
+        <span style="color:var(--muted)">提示：框选范围尽量贴紧牌点笔画，避免留白。<br>
+        导出后运行 <b>导入模板.py</b> 可一键接入识别器。</span>
+      </div>
+    </section>
+
+    <section>
+      <h2>AI 辅助识别（Ollama 本地模型）</h2>
+      <div class="hint">
+        用本地视觉模型自动识别当前帧的牌面（整帧 + 手牌区放大，含大小王）。<br>
+        需先安装视觉模型：<b>ollama pull qwen2.5vl:7b</b>
+      </div>
+      <div class="field" style="margin-top:8px">
+        <label>模型</label>
+        <input type="text" id="ollamaModel" value="qwen2.5vl:7b">
+      </div>
+      <div class="field" style="margin-top:8px">
+        <label>Ollama 地址（可改，换设备/端口时填这里）</label>
+        <input type="text" id="ollamaUrl" placeholder="http://127.0.0.1:11434">
+      </div>
+      <button id="aiBtn" class="primary" style="width:100%">🤖 AI 识别当前帧</button>
+      <div class="hint" id="aiResult" style="margin-top:8px">尚未使用 AI 识别。</div>
+    </section>
+
+    <section>
+      <h2>当前框选</h2>
+      <div class="field">
+        <label>牌点（3~2 / J Q K A / 大王 / 小王）</label>
+        <input type="text" id="rankInput" placeholder="例如：10 或 A 或 大王" list="rankList">
+        <datalist id="rankList">
+          <option value="3"><option value="4"><option value="5"><option value="6">
+          <option value="7"><option value="8"><option value="9"><option value="10">
+          <option value="J"><option value="Q"><option value="K"><option value="A"><option value="2">
+          <option value="大王"><option value="小王">
+        </datalist>
+      </div>
+      <div class="field">
+        <label>区域类型</label>
+        <select id="kindSelect">
+          <option value="rank">手牌角标（rank）</option>
+          <option value="top_rank">顶牌角标（top_rank）</option>
+          <option value="table_rank">出牌区角标（table_rank）</option>
+          <option value="joker">大小王（joker）</option>
+        </select>
+      </div>
+      <div style="display:flex; gap:8px">
+        <button id="saveBtn" class="primary">保存模板</button>
+        <button id="clearBoxBtn">取消框选</button>
+      </div>
+      <div class="hint" id="boxHint" style="margin-top:8px">尚未框选。</div>
+    </section>
+
+    <section>
+      <h2>已保存模板 <span class="badge" id="countBadge"></span></h2>
+      <div class="box-list" id="boxList"></div>
+      <div style="margin-top:10px; display:flex; gap:8px">
+        <button id="exportBtn" class="primary">导出模板包</button>
+        <button id="clearAllBtn">清空</button>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const canvas = $('canvas');
+  const ctx = canvas.getContext('2d');
+  const wrap = $('canvasWrap');
+
+  let video = null;
+  let videoUrl = null;
+  let currentFrame = null;   // 当前显示的 ImageBitmap / canvas 数据
+  let naturalW = 0, naturalH = 0;  // 视频原始尺寸
+  let displayScale = 1;     // 显示缩放
+  let boxes = [];           // 已保存的模板 {rank, kind, x, y, w, h}
+  let drawing = null;       // 正在拖拽的框 {x0,y0,x1,y1}
+
+  // ---------- 视频加载 ----------
+  $('fileInput').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (videoUrl) URL.revokeObjectURL(videoUrl);
+    videoUrl = URL.createObjectURL(file);
+    if (video) { video.pause(); video = null; }
+    video = document.createElement('video');
+    video.src = videoUrl;
+    video.muted = true;
+    video.playsInline = true;
+    video.addEventListener('loadedmetadata', () => {
+      naturalW = video.videoWidth;
+      naturalH = video.videoHeight;
+      video.currentTime = 0;
+      toast('视频已加载：' + naturalW + 'x' + naturalH);
+    });
+    video.addEventListener('seeked', () => {
+      captureFrame();
+    });
+  });
+
+  function captureFrame() {
+    if (!video) return;
+    // 画到离屏 canvas 再缩放显示
+    const w = video.videoWidth, h = video.videoHeight;
+    if (!w || !h) return;
+    const off = document.createElement('canvas');
+    off.width = w; off.height = h;
+    off.getContext('2d').drawImage(video, 0, 0, w, h);
+    currentFrame = off;
+    fitCanvas();
+    draw();
+  }
+
+  function fitCanvas() {
+    if (!currentFrame) return;
+    const wrapW = wrap.clientWidth;
+    const wrapH = wrap.clientHeight;
+    displayScale = Math.min(wrapW / currentFrame.width, wrapH / currentFrame.height, 1);
+    canvas.width = Math.round(currentFrame.width * displayScale);
+    canvas.height = Math.round(currentFrame.height * displayScale);
+  }
+
+  function draw() {
+    if (!currentFrame) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(currentFrame, 0, 0, canvas.width, canvas.height);
+    // 画已保存的框
+    boxes.forEach((b) => {
+      ctx.strokeStyle = '#4cd07d';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(b.x * displayScale, b.y * displayScale, b.w * displayScale, b.h * displayScale);
+      ctx.fillStyle = '#4cd07d';
+      ctx.font = '12px sans-serif';
+      ctx.fillText(b.rank, b.x * displayScale, b.y * displayScale - 4);
+    });
+    // 画正在拖拽的框
+    if (drawing) {
+      const x = Math.min(drawing.x0, drawing.x1) * displayScale;
+      const y = Math.min(drawing.y0, drawing.y1) * displayScale;
+      const w = Math.abs(drawing.x1 - drawing.x0) * displayScale;
+      const h = Math.abs(drawing.y1 - drawing.y0) * displayScale;
+      ctx.strokeStyle = '#4a9eff';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, w, h);
+    }
+  }
+
+  // ---------- 框选 ----------
+  function toVideoCoord(e) {
+    const rect = canvas.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / displayScale;
+    const y = (e.clientY - rect.top) / displayScale;
+    return { x, y };
+  }
+
+  canvas.addEventListener('mousedown', (e) => {
+    if (!currentFrame) return;
+    const p = toVideoCoord(e);
+    drawing = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+  });
+  canvas.addEventListener('mousemove', (e) => {
+    if (!drawing) return;
+    const p = toVideoCoord(e);
+    drawing.x1 = p.x; drawing.y1 = p.y;
+    draw();
+  });
+  canvas.addEventListener('mouseup', (e) => {
+    if (!drawing) return;
+    const p = toVideoCoord(e);
+    drawing.x1 = p.x; drawing.y1 = p.y;
+    const x = Math.round(Math.min(drawing.x0, drawing.x1));
+    const y = Math.round(Math.min(drawing.y0, drawing.y1));
+    const w = Math.round(Math.abs(drawing.x1 - drawing.x0));
+    const h = Math.round(Math.abs(drawing.y1 - drawing.y0));
+    drawing = null;
+    if (w < 4 || h < 4) { draw(); return; }
+    $('boxHint').textContent = `已框选：x=${x} y=${y} 宽=${w} 高=${h}（视频坐标）`;
+    $('boxHint')._box = { x, y, w, h };
+    draw();
+  });
+  canvas.addEventListener('mouseleave', () => {
+    if (drawing) { drawing = null; draw(); }
+  });
+
+  // ---------- 保存模板 ----------
+  $('saveBtn').addEventListener('click', () => {
+    const box = $('boxHint')._box;
+    if (!box) { toast('请先在画面上拖拽框选牌面', true); return; }
+    const rank = $('rankInput').value.trim();
+    if (!rank) { toast('请输入牌点', true); return; }
+    const kind = $('kindSelect').value;
+    boxes.push({ rank, kind, ...box });
+    $('rankInput').value = '';
+    $('boxHint').textContent = '尚未框选。';
+    $('boxHint')._box = null;
+    renderBoxList();
+    toast('已保存：' + rank);
+    draw();
+  });
+
+  $('clearBoxBtn').addEventListener('click', () => {
+    $('boxHint')._box = null;
+    $('boxHint').textContent = '尚未框选。';
+    draw();
+  });
+
+  // ---------- 列表渲染 ----------
+  function renderBoxList() {
+    const list = $('boxList');
+    list.innerHTML = '';
+    $('countBadge').textContent = boxes.length ? `(${boxes.length} 个)` : '';
+    boxes.forEach((b, i) => {
+      const item = document.createElement('div');
+      item.className = 'box-item';
+      const kindTag = b.kind === 'joker' ? '<span class="tag joker">大小王</span>' : '<span class="tag rank">' + b.kind + '</span>';
+      item.innerHTML = `
+        <span class="label">${kindTag}<b>${b.rank}</b>
+          <span class="coord">x${b.x} y${b.y} ${b.w}×${b.h}</span></span>
+        <button data-i="${i}" class="del">删</button>`;
+      list.appendChild(item);
+    });
+    list.querySelectorAll('.del').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        boxes.splice(Number(btn.dataset.i), 1);
+        renderBoxList();
+        draw();
+      });
+    });
+  }
+
+  $('clearAllBtn').addEventListener('click', () => {
+    boxes = [];
+    renderBoxList();
+    draw();
+    toast('已清空');
+  });
+
+  // ---------- AI 识别当前帧（Ollama 本地视觉模型）----------
+  const HAND_CROP = { x1: 540, y1: 665, x2: 1420, y2: 860 };  // 1920x1080 参考坐标
+
+  // 裁手牌区放大 1.5x，返回 base64（用于专门识别大小王）
+  function cropHandZoomB64() {
+    const fw = currentFrame.width, fh = currentFrame.height;
+    const sx = fw / 1920, sy = fh / 1080;
+    const cw = Math.round((HAND_CROP.x2 - HAND_CROP.x1) * sx);
+    const ch = Math.round((HAND_CROP.y2 - HAND_CROP.y1) * sy);
+    const c = document.createElement('canvas');
+    c.width = Math.round(cw * 1.5); c.height = Math.round(ch * 1.5);
+    c.getContext('2d').drawImage(currentFrame, HAND_CROP.x1 * sx, HAND_CROP.y1 * sy, cw, ch,
+      0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.92).split(',')[1];
+  }
+
+  // 从模型回答里提取牌点数组，如 ["BJ","SJ","2","A"]
+  function parseRankArray(text) {
+    const m = text.match(/\[[\s\S]*?\]/);
+    if (!m) return [];
+    try {
+      const arr = JSON.parse(m[0]);
+      if (Array.isArray(arr)) return arr.map((x) => String(x).trim().toUpperCase());
+    } catch (e) {}
+    return m[0].replace(/[\[\]"']/g, '').split(/[,，\s]+/).filter(Boolean);
+  }
+
+  // ---------- Ollama 地址与模型（记忆在本机浏览器） ----------
+  const DEFAULT_OLLAMA_URL = 'http://127.0.0.1:11434';
+  const STORE_KEY = 'ddz_calibrate_ollama';
+  function loadOllamaPrefs() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
+      if (saved.url) $('ollamaUrl').value = saved.url;
+      if (saved.model) $('ollamaModel').value = saved.model;
+    } catch (e) { /* 忽略损坏的本地配置 */ }
+    if (!$('ollamaUrl').value) $('ollamaUrl').value = DEFAULT_OLLAMA_URL;
+  }
+  function saveOllamaPrefs() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        url: ollamaBase(), model: $('ollamaModel').value.trim() || 'qwen2.5vl:7b',
+      }));
+    } catch (e) { /* 无痕模式等场景忽略 */ }
+  }
+  function ollamaBase() {
+    let v = ($('ollamaUrl')?.value || '').trim() || DEFAULT_OLLAMA_URL;
+    if (!/^https?:\/\//i.test(v)) v = 'http://' + v;
+    return v.replace(/\/+$/, '');
+  }
+  $('ollamaUrl')?.addEventListener('change', saveOllamaPrefs);
+  $('ollamaModel')?.addEventListener('change', saveOllamaPrefs);
+  loadOllamaPrefs();
+
+  $('aiBtn').addEventListener('click', async () => {
+    if (!currentFrame) { toast('请先打开视频', true); return; }
+    const model = $('ollamaModel').value.trim() || 'qwen2.5vl:7b';
+    saveOllamaPrefs();
+    $('aiBtn').disabled = true;
+    $('aiBtn').textContent = '🤖 识别中…';
+    $('aiResult').textContent = '正在调用本地模型识别整帧 + 手牌放大…';
+    try {
+      const dataUrl = currentFrame.toDataURL('image/jpeg', 0.9);
+      const b64 = dataUrl.split(',')[1];
+      const prompt = '这是一张斗地主游戏截图。请仔细识别并只输出 JSON（不要多余文字）：\n' +
+        '{\n' +
+        '  "bottom_hand": ["底部手牌，从左到右每张牌。普通牌用 3/4/5/6/7/8/9/10/J/Q/K/A/2"],\n' +
+        '  "top_cards": ["顶部三张底牌的牌点"],\n' +
+        '  "opponent_left_cards": 左侧对手剩余牌数(整数),\n' +
+        '  "opponent_right_cards": 右侧对手剩余牌数(整数),\n' +
+        '  "self_cards": 你自己剩余牌数(底部手牌旁的数字),\n' +
+        '  "table_cards": ["桌面中央已打出的牌点"]\n' +
+        '}';
+      // 1) 整帧识别：底牌/牌数/出牌
+      const resp = await fetch(ollamaBase() + '/api/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model, prompt, images: [b64], stream: false }),
+      });
+      const out = await resp.json();
+      const text = out.response || '';
+      let data = null;
+      const m = text.match(/```json\s*([\s\S]*?)\s*```/) || text.match(/\{[\s\S]*\}/);
+      if (m) { try { data = JSON.parse(m[1] || m[0]); } catch(e){} }
+      if (!data) data = {};
+
+      // 2) 手牌区放大识别：补大小王（整帧缩略图里 JOKER 小字会糊）
+      let zoomHand = [];
+      try {
+        const handPrompt = '这是斗地主手牌区域的放大图，一排牌从左到右横排。' +
+          '请仔细识别每一张牌的牌点（从左到右）。' +
+          '普通牌用 3/4/5/6/7/8/9/10/J/Q/K/A/2 表示。' +
+          '特别注意：牌面上如果印着竖排的 JOKER 字样，红色/彩色的 JOKER 是【大王】记作 BJ，黑色/白色的 JOKER 是【小王】记作 SJ。' +
+          '请只输出 JSON 数组，如 ["BJ","SJ","2","A",...]，不要多余文字。';
+        const hresp = await fetch(ollamaBase() + '/api/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model, prompt: handPrompt, images: [cropHandZoomB64()], stream: false }),
+        });
+        const hout = await hresp.json();
+        zoomHand = parseRankArray(hout.response || '');
+      } catch (e) { /* 手牌放大识别失败则用整帧结果 */ }
+
+      const pickedHand = zoomHand.length ? zoomHand : (data.bottom_hand || []);
+      const lines = [];
+      if (pickedHand.length) lines.push('手牌: ' + pickedHand.join(' ') + (zoomHand.length ? '（含大小王）' : ''));
+      if (data.top_cards) lines.push('底牌: ' + data.top_cards.join(' '));
+      if (data.table_cards) lines.push('出牌: ' + data.table_cards.join(' '));
+      const cnt = [];
+      if (data.opponent_left_cards) cnt.push('左' + data.opponent_left_cards);
+      if (data.opponent_right_cards) cnt.push('右' + data.opponent_right_cards);
+      if (data.self_cards) cnt.push('我' + data.self_cards);
+      if (cnt.length) lines.push('牌数: ' + cnt.join('/'));
+      $('aiResult').textContent = 'AI 识别结果：\n' + lines.join('\n');
+      if (pickedHand.length) $('rankInput').value = pickedHand[0];
+    } catch (e) {
+      $('aiResult').textContent = 'AI 识别失败：' + e.message + '\n（请确认 Ollama 已启动且已装视觉模型）';
+    } finally {
+      $('aiBtn').disabled = false;
+      $('aiBtn').textContent = '🤖 AI 识别当前帧';
+    }
+  });
+
+  // ---------- 导出 ----------
+  $('exportBtn').addEventListener('click', async () => {
+    if (!currentFrame) { toast('请先打开视频', true); return; }
+    if (!boxes.length) { toast('还没有保存任何模板', true); return; }
+    // 打包成 zip（用 JSZip，若无则降级为逐个下载）
+    const annotations = boxes.map((b, i) => ({
+      file: `cal_${b.rank}_${b.kind}_${i}.png`,
+      kind: b.kind, label: b.rank, x: b.x, y: b.y, w: b.w, h: b.h,
+    }));
+    // 逐个下载 PNG + 一个 JSON
+    for (let i = 0; i < boxes.length; i++) {
+      const b = boxes[i];
+      const crop = document.createElement('canvas');
+      crop.width = b.w; crop.height = b.h;
+      crop.getContext('2d').drawImage(currentFrame, b.x, b.y, b.w, b.h, 0, 0, b.w, b.h);
+      crop.toBlob((blob) => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = annotations[i].file;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }, 'image/png');
+      await sleep(150);
+    }
+    // 导出 JSON 标注
+    const jsonBlob = new Blob([JSON.stringify(annotations, null, 2)], { type: 'application/json' });
+    const ja = document.createElement('a');
+    ja.href = URL.createObjectURL(jsonBlob);
+    ja.download = 'calibration_annotations.json';
+    ja.click();
+    setTimeout(() => URL.revokeObjectURL(ja.href), 1000);
+    toast('已导出 ' + boxes.length + ' 个模板 + 标注清单');
+  });
+
+  function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+  // ---------- 逐帧控制 ----------
+  $('prevBtn').addEventListener('click', () => stepFrame(-1));
+  $('nextBtn').addEventListener('click', () => stepFrame(1));
+  $('step5Btn').addEventListener('click', () => stepFrame(5));
+  $('step30Btn').addEventListener('click', () => stepFrame(30));
+
+  function stepFrame(delta) {
+    if (!video) { toast('请先打开视频', true); return; }
+    video.pause();
+    $('playBtn').textContent = '播放';
+    video.removeEventListener('timeupdate', onTimeUpdate);
+    const fps = Number($('fpsInput').value) || 60;
+    const step = delta / fps;
+    video.currentTime = Math.max(0, Math.min(video.duration || 0, video.currentTime + step));
+    updateFrameInfo();
+  }
+
+  $('playBtn').addEventListener('click', () => {
+    if (!video) { toast('请先打开视频', true); return; }
+    if (video.paused) {
+      video.play();
+      $('playBtn').textContent = '暂停';
+      video.addEventListener('timeupdate', onTimeUpdate);
+    } else {
+      video.pause();
+      $('playBtn').textContent = '播放';
+      video.removeEventListener('timeupdate', onTimeUpdate);
+    }
+  });
+
+  function onTimeUpdate() {
+    captureFrame();
+    updateFrameInfo();
+  }
+
+  function updateFrameInfo() {
+    if (!video) return;
+    const t = video.currentTime.toFixed(2);
+    const d = video.duration ? video.duration.toFixed(2) : '?';
+    $('frameInfo').textContent = `时间 ${t}s / ${d}s`;
+  }
+
+  // ---------- 窗口缩放 ----------
+  window.addEventListener('resize', () => { if (currentFrame) { fitCanvas(); draw(); } });
+
+  // ---------- toast ----------
+  let toastTimer;
+  function toast(msg, isError) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.style.borderColor = isError ? 'var(--red)' : 'var(--border)';
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
+  }
+
+  // 初始化提示
+  toast('打开一段斗地主录屏，开始校准');
+})();
+</script>
+</body>
+</html>
