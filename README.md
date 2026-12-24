@@ -168,7 +168,7 @@ OLLAMA_URL=http://192.168.1.5:11434 python3 启动.py assistant
 
 | 现象 | 处理 |
 |---|---|
-| 双击 `start.bat` 提示找不到 Python | 安装 Python 3.9+ 并勾选 `Add python.exe to PATH`；或重装后重试 |
+| 双击 `start.bat` 提示找不到 Python | `start.bat` 会优先用项目 `.venv`，再依次检测 `py -3`、真正可运行的 `python`、常见安装目录；若都不可用，请安装官网 Python 3.9+ 并勾选 `Add python.exe to PATH`。从 Microsoft Store 安装的 `python` 是占位程序，会导致启动失败，请改用官网版本 |
 | 依赖安装慢或失败 | 使用镜像：`python 启动.py install --index-url https://pypi.tuna.tsinghua.edu.cn/simple`（也可设置 `PIP_INDEX_URL`）；先检查网络/代理 |
 | Linux 提示创建虚拟环境失败 | 安装 venv 组件：`sudo apt install python3-venv`；若缺 pip：`python3 -m ensurepip --upgrade` |
 | 启动后端口不是 8765 | 8765 被占用，启动器已自动换端口；以终端显示的地址为准 |
