@@ -105,6 +105,33 @@ class RuntimePackagingRulesTests(unittest.TestCase):
             self.assertNotIn(".runtime-cache/embed.zip", relative)
             self.assertNotIn("runtime/Lib/site-packages/numpy/__pycache__/x.pyc", relative)
 
+    def test_collect_splits_base_and_oneclick(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "start.bat").write_text("x", encoding="utf-8")
+            script = root / pp.ONECLICK_DIR / "install.bat"
+            script.parent.mkdir()
+            script.write_text("x", encoding="utf-8")
+            base_files, _ = pp.collect(root, edition="base")
+            oneclick_files, _ = pp.collect(root, edition="oneclick")
+            base_relative = {path.relative_to(root).as_posix() for path in base_files}
+            oneclick_relative = {path.relative_to(root).as_posix() for path in oneclick_files}
+            self.assertIn("start.bat", base_relative)
+            self.assertNotIn(f"{pp.ONECLICK_DIR}/install.bat", base_relative)
+            self.assertIn(f"{pp.ONECLICK_DIR}/install.bat", oneclick_relative)
+
+    def test_convenience_and_license_files_are_required(self):
+        for name in ("快速开始.txt", "一键自检.bat", "THIRD_PARTY_NOTICES.txt",
+                     "licenses/Python-LICENSE.txt", "licenses/OpenCV-LICENSE.txt"):
+            self.assertIn(name, pp.REQUIRED_FILES)
+        for name in pp.ONECLICK_REQUIRED_FILES:
+            self.assertTrue((ROOT / name).is_file(), name)
+
+    def test_version_text_identifies_edition(self):
+        self.assertIn("基础包", pp.version_text("base"))
+        self.assertIn("一键包", pp.version_text("oneclick"))
+        self.assertIn(pp.PACKAGE_VERSION, pp.version_text("base"))
+
     def test_verify_requires_runtime_by_default(self):
         with tempfile.TemporaryDirectory() as tmp:
             archive = Path(tmp) / "incomplete.zip"

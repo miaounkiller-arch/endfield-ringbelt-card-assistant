@@ -1,0 +1,30 @@
+明日方舟终末地环带斗牌辅助工具 · 第三方组件许可
+
+本便携包包含以下第三方组件。对应许可文本已随包放在 licenses/ 目录：
+
+1. Python 3.13.14（embeddable, Windows 64-bit）
+   来源：https://www.python.org/
+   许可：Python Software Foundation License
+   文件：licenses/Python-LICENSE.txt
+
+2. NumPy 2.5.5
+   来源：https://numpy.org/
+   许可：BSD 3-Clause
+   文件：licenses/NumPy-LICENSE.txt
+
+3. OpenCV 5.1.0 / opencv-python-headless
+   来源：https://opencv.org/
+   许可：Apache 2.0；第三方组件许可见附文件
+   文件：licenses/OpenCV-LICENSE.txt
+   文件：licenses/OpenCV-LICENSE-3RD-PARTY.txt
+
+4. Pillow 13.0.0
+   来源：https://python-pillow.org/
+   许可：Historical Permission Notice and Disclaimer（HPND）
+   文件：licenses/Pillow-LICENSE.txt
+
+可选 AI 组件不在基础包内：
+- Ollama：https://ollama.com/ ，由用户选择后单独下载安装。
+- qwen2.5:3b-instruct：用户选择后通过 Ollama 单独拉取，不随便携包分发。
+
+项目自身的源码、配置、模板与校准图版权归相应权利人所有。

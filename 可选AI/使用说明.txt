@@ -1,0 +1,17 @@
+可选 AI 一键配置
+
+方式 A：还没有安装 Ollama
+1. 双击“一键安装Ollama与短点评模型.bat”。
+2. 同意 Windows UAC 安装提示。
+3. 脚本会从官方地址下载 Ollama 安装器（约 2.1 GB），安装后拉取短点评模型（约 1.8 GB）。
+4. 完成后回到程序目录，双击 start.bat，在牌局助手页面开启“本地模型短点评”。
+
+方式 B：已经安装 Ollama
+双击“仅安装短点评模型.bat”，只拉取 qwen2.5:3b-instruct。
+
+注意
+- 首次配置必须联网；模型拉取后可离线使用。
+- 一键包 zip 本身不包含 Ollama 安装器和模型，因此仍保持约 81 MB。
+- 如果下载慢，可先手动从 https://ollama.com/download 下载 OllamaSetup.exe，
+  放到“可选AI/downloads/OllamaSetup.exe”，再运行脚本，脚本会复用本地安装器。
+- 不使用 AI 时无需运行这些脚本，规则功能完全不受影响。
