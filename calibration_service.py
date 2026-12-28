@@ -28,7 +28,7 @@ from rules import VALUE
 
 ROOT = Path(__file__).resolve().parent
 CALIBRATION = ROOT / "calibration"
-# 模板目录跟随当前游戏配置（与识别器读同一个目录），不再硬编码默认游戏。
+# 模板目录与识别器共用固定的环带斗牌模板库。
 TEMPLATE_DIR = _PROFILE_TEMPLATE_DIR
 ANNOTATIONS = CALIBRATION / "annotations.json"
 

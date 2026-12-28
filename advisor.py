@@ -81,6 +81,33 @@ def _review_dict(reason: str) -> dict:
     return {"action": "review", "cards": [], "text": "先核对牌面", "type_name": "保守建议", "reason": reason}
 
 
+def _waiting_dict(role: str) -> dict:
+    return {
+        "recommended": {"action": "waiting", "cards": [], "text": "等待轮到你出牌",
+                        "type_name": "非行动回合", "reason": "当前不是你的行动回合，暂不计算出牌决策。"},
+        "conditional_recommendation": None,
+        "reasons": ["未检测到「出牌」或「放弃」按钮，说明当前由其他玩家行动。",
+                    "等到按钮出现、轮到你时再给出建议，避免按残留牌面误判。"],
+        "alternatives": [],
+        "risks": [],
+        "legal_move_count": 0,
+        "context": {"role": role, "target": None, "urgent": False},
+    }
+
+
+def _no_play_dict(role: str) -> dict:
+    return {
+        "recommended": {"action": "no_play", "cards": [], "text": "无牌可出 · 跳过决策",
+                        "type_name": "直接跳过", "reason": "界面已提示『无牌可出』，无需分析牌型，本手直接过牌。"},
+        "conditional_recommendation": None,
+        "reasons": ["界面明确提示无牌可出，直接跳过决策，不计算候选牌型。"],
+        "alternatives": [],
+        "risks": ["若这是动画过渡帧，请以轮到你时的实际按钮状态为准。"],
+        "legal_move_count": 0,
+        "context": {"role": role, "target": None, "urgent": False},
+    }
+
+
 def _bid_advice(hand: list[str], landlord: str = "unknown") -> dict:
     counts = Counter(hand)
     strength = 0.0
@@ -139,19 +166,12 @@ def advise(
     role = _role_name(landlord)
 
     if no_play:
-        # 游戏界面自己给出「无牌可出」时，这比任何牌型推断都可靠；
-        # 该画面常伴随手牌被提示条遮挡、跟牌目标为残留历史牌，故直接给保守结论。
-        return {
-            "recommended": _pass_dict("界面已提示『无牌可出』，本手只能放弃。"),
-            "reasons": ["界面明确提示无牌可出，优先于对桌面残留牌的牌型推断。",
-                        "手牌被提示条遮挡时，牌面以剩余牌数与可见角标为准。"],
-            "alternatives": [],
-            "risks": ["若这是动画过渡帧，请以轮到你时的实际按钮状态为准。",
-                      "桌面可见牌可能是更早一手的残留，不代表当前需要跟大的一手。"],
-            "legal_move_count": 0,
-            "conditional_recommendation": None,
-            "context": {"role": role, "target": None, "urgent": False},
-        }
+        # 游戏界面自己给出「无牌可出」时直接跳过决策，不计算任何候选牌型。
+        return _no_play_dict(role)
+
+    if not own_turn:
+        # 只在轮到自己出牌时才分析出牌决策，避免拿回合外的残留牌面做无用推断。
+        return _waiting_dict(role)
 
     target = classify(target_cards or []) if target_cards else None
     if target_cards and not target:
@@ -262,8 +282,6 @@ def advise(
                 if len(alternatives) >= 3:
                     break
 
-    if not own_turn:
-        risks.append("截图未明确显示你的出牌按钮，以下结果属于预备建议，请等轮到你时再使用。")
     if landlord == "unknown":
         risks.append("地主身份未确认，队友与对手关系无法可靠纳入决策。")
     if min_opponent <= 2:

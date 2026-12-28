@@ -16,6 +16,7 @@ import numpy as np
 import calibration_service
 import local_http
 import window_capture
+from card_counter import CardCounter
 from advisor import advise
 from image_io import imread
 from llm_comment import CommentAssistant
@@ -135,18 +136,57 @@ def build_advice(state: dict, inherited_uncertainties: list[dict] | None = None,
     )
 
 
+def should_comment(state: dict) -> bool:
+    """只对「轮到自己出牌且已算出实际建议」的局面请求短点评。"""
+    advice = state.get("advice") or {}
+    action = (advice.get("recommended") or {}).get("action")
+    return (state.get("stage") == "play"
+            and bool(state.get("own_turn"))
+            and not state.get("no_play")
+            and action in ("play", "pass", "review"))
+
+
 def analyze_image(image: np.ndarray) -> dict:
     with ANALYZE_LOCK:
         result = RECOGNIZER.recognize(image)
     state = result["state"]
     high = [item for item in result["uncertainties"] if item.get("severity") == "high"]
     state["advice"] = build_advice(state, result["uncertainties"], bool(high))
-    COMMENTS.request(state, state["advice"])
+    COUNTER.observe(state, seq=MONITOR.seq)
+    result["card_counter"] = COUNTER.snapshot(state)
+    if should_comment(state):
+        COMMENTS.request(state, state["advice"])
     return result
 
 
 MONITOR = WindowMonitor(analyze_image)
 COMMENTS = CommentAssistant()
+COUNTER = CardCounter()
+
+
+def current_state() -> dict:
+    """当前展示的局面（监控结果优先，其次手动导入/校正）。"""
+    for result in (MONITOR.latest, manual_snapshot()[1]):
+        if result and isinstance(result.get("state"), dict):
+            return result["state"]
+    return {}
+
+
+def counter_snapshot() -> dict:
+    return COUNTER.snapshot(current_state())
+
+
+def reset_game() -> dict:
+    """新开一局：重置记牌器、监控基准、短点评与手动缓存，避免不同局数据互相干扰。"""
+    COUNTER.reset()
+    comment_status = COMMENTS.reset()
+    with LAST_MANUAL_LOCK:
+        LAST_MANUAL["frame"] = None
+        LAST_MANUAL["result"] = None
+    status = MONITOR.reset()
+    status["card_counter"] = counter_snapshot()
+    status["comment"] = comment_status
+    return status
 
 
 def normalize_manual_state(payload: dict) -> tuple[dict | None, list[dict]]:
@@ -191,6 +231,7 @@ def normalize_manual_state(payload: dict) -> tuple[dict | None, list[dict]]:
         "target_confidence": 0.0,
         "stage": state.get("stage", "play"),
         "own_turn": bool(state.get("own_turn", True)),
+        "no_play": bool(state.get("no_play", False)),
     }
     return normalized, errors
 
@@ -256,7 +297,12 @@ class Handler(BaseHTTPRequestHandler):
                 since = int(raw_since) if raw_since != "" else None
             except ValueError:
                 since = None
-            self._send_json(MONITOR.status(since=since))
+            status = MONITOR.status(since=since)
+            status["card_counter"] = counter_snapshot()
+            self._send_json(status)
+            return
+        if path == "/api/card-counter":
+            self._send_json(counter_snapshot())
             return
         if path == "/api/calibrate/status":
             self._send_json(calibration_service.status())
@@ -324,7 +370,16 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(MONITOR.update(payload.get("config", payload)))
                 return
             if path == "/api/monitor/analyze-now":
-                self._send_json(MONITOR.force())
+                status = MONITOR.force()
+                status["card_counter"] = counter_snapshot()
+                self._send_json(status)
+                return
+            if path == "/api/card-counter/reset":
+                COUNTER.reset()
+                self._send_json(counter_snapshot())
+                return
+            if path == "/api/new-game":
+                self._send_json(reset_game())
                 return
             if path == "/api/analyze":
                 image, _raw = decode_image_data(payload.get("image", ""))
@@ -368,10 +423,12 @@ class Handler(BaseHTTPRequestHandler):
                 if state is None:
                     raise ValueError("缺少校正后的牌局状态。")
                 state["advice"] = build_advice(state, errors, any(error["severity"] == "high" for error in errors))
-                result = {"state": state, "uncertainties": errors, "diagnostics": {"manual": True}}
+                result = {"state": state, "uncertainties": errors, "diagnostics": {"manual": True},
+                          "card_counter": COUNTER.snapshot(state)}
                 with LAST_MANUAL_LOCK:
                     LAST_MANUAL["result"] = result
-                COMMENTS.request(state, state["advice"], force=True)
+                if should_comment(state):
+                    COMMENTS.request(state, state["advice"], force=True)
                 self._send_json(result)
                 return
             if path == "/api/llm-comment/config":

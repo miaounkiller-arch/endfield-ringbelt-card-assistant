@@ -9,18 +9,16 @@ import cv2
 import numpy as np
 
 from rules import DISPLAY, classify, validate_card_set
-from game_profile import current as _game_profile
+from layout import LAYOUT as _PROFILE
 from image_io import imread
 
-# 游戏布局配置（ROI 坐标、牌面参数）来自 `游戏配置/<游戏名>.json`，
-# 换游戏只需换配置 + 重裁模板，无需改代码。
-_PROFILE = _game_profile()
+# 环带斗牌固定布局（ROI 坐标、牌面参数），与 assets/templates/ 牌面模板对应。
 
 # 校准画幅（参考分辨率），整帧铺满无黑边时直接等比缩放到该尺寸。
 REFERENCE_W, REFERENCE_H = int(_PROFILE["reference"]["w"]), int(_PROFILE["reference"]["h"])
 
 ROOT = Path(__file__).resolve().parent
-# 模板目录也随游戏配置走（不同游戏牌面模板不同，互不污染）
+# 牌面模板目录（专注环带斗牌）
 TEMPLATE_DIR = ROOT / _PROFILE.get("template_dir", "assets/templates")
 SUIT_DISPLAY = {"S": "♠", "H": "♥", "C": "♣", "D": "♦", "?": "?"}
 SEAT_NAMES = {"self": "你", "left": "左家", "right": "右家"}
@@ -149,6 +147,40 @@ def no_play_banner(image: np.ndarray) -> bool:
     """检测压在手牌上的「不出 / 无牌可出」提示条。"""
     gray = cv2.cvtColor(image[745:790, 700:1250], cv2.COLOR_BGR2GRAY)
     return float(((gray > 55) & (gray < 150)).mean()) > 0.35
+
+
+def own_turn_buttons(image: np.ndarray) -> tuple[bool, str, dict]:
+    """识别「轮到我操作」的界面按钮，返回 (是否轮到我, 依据, 特征分数)。
+
+    实机界面里轮到自己时会出现两类按钮之一：
+    - 右下角金色「出牌」长条（领出）；
+    - 中央深灰圆角「放弃」按钮（跟牌，带上下水平描边与白色文字）。
+    其余时刻只有中央倒计时圆环或桌面出牌，不显示这两个按钮。
+    """
+    hsv = cv2.cvtColor(image[930:1040, 1400:1920], cv2.COLOR_BGR2HSV)
+    gold = float(((hsv[:, :, 0] > 18) & (hsv[:, :, 0] < 40)
+                  & (hsv[:, :, 1] > 100) & (hsv[:, :, 2] > 100)).mean())
+
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    # 描边只有 2~3px 高，取带内最亮的一行而不是整带均值，避免被暗背景稀释。
+    top_border = max(float((gray[y, 860:1060] > 60).mean()) for y in range(556, 563))
+    bottom_border = max(float((gray[y, 860:1060] > 60).mean()) for y in range(615, 623))
+    interior = float(gray[565:612, 860:1060].mean())
+    text_white = float((gray[570:605, 900:1020] > 170).mean())
+    pass_button = (top_border > 0.85 and bottom_border > 0.85
+                   and interior < 80 and text_white > 0.05)
+
+    scores = {
+        "play_button_gold": round(gold, 3),
+        "pass_button_border": round(min(top_border, bottom_border), 3),
+        "pass_button_interior": round(interior, 1),
+        "pass_button_text": round(text_white, 3),
+    }
+    if gold > 0.04:
+        return True, "右下角显示金色「出牌」按钮，当前轮到你领出。", scores
+    if pass_button:
+        return True, "中央显示「放弃」按钮，当前轮到你跟牌。", scores
+    return False, "未检测到「出牌 / 放弃」按钮，当前非你的行动回合。", scores
 
 
 def normalize_glyph(mask: np.ndarray) -> np.ndarray:
@@ -327,7 +359,7 @@ class ScreenshotRecognizer:
         fixed_count: int | None = None,
     ) -> dict:
         x, y, w, h = bbox
-        # 牌面参数来自游戏配置（card_settings），换游戏时随 profile 变化。
+        # 牌面参数来自环带斗牌固定布局（card_settings）。
         base = _PROFILE["card_settings"][profile]
         settings = {
             "full": base["full"], "min_step": base["min_step"],
@@ -533,10 +565,10 @@ class ScreenshotRecognizer:
     def _recognize_stage(self, image: np.ndarray, top_hidden: bool = False,
                          landlord: str = "unknown") -> tuple[str, bool, float]:
         # 夺权阶段：顶部三张底牌仍为背面、且场上尚未出现地主徽章；底牌翻开即进入出牌阶段。
-        # 仍无法判定「是否轮到自己」（出牌按钮样式未做模板），own_turn 恒为 True。
         if top_hidden and landlord == "unknown":
             return "bidding", True, 0.8
-        return "play", True, 1.0
+        own_turn, _, _ = own_turn_buttons(image)
+        return "play", own_turn, 1.0
 
     def _recognize_pass(self, image: np.ndarray, seat: str) -> float:
         # 新画面暂无「过牌」状态模板，先返回 -1（不做过牌检测）。
@@ -674,6 +706,9 @@ class ScreenshotRecognizer:
 
         landlord, landlord_scores = self._recognize_landlord(normalized)
         stage, own_turn, stage_confidence = self._recognize_stage(normalized, top_hidden=top_hidden, landlord=landlord)
+        turn_basis, turn_scores = (
+            ("夺权阶段按手牌强度判定是否夺权。", {}) if stage == "bidding"
+            else own_turn_buttons(normalized)[1:])
         if stage != "bidding" and landlord == "unknown":
             uncertain("landlord", "未识别到绿色地主图标，请选择地主身份。")
 
@@ -719,6 +754,8 @@ class ScreenshotRecognizer:
                 "landlord_scores": landlord_scores,
                 "pass_scores": pass_scores,
                 "stage_confidence": round(stage_confidence, 3),
+                "turn_basis": turn_basis,
+                "turn_scores": turn_scores,
                 "hand_confidence": hand.get("confidence", 0),
                 "hand_count_margin": hand.get("count_margin", 0),
                 "hand_bbox": hand.get("bbox"),

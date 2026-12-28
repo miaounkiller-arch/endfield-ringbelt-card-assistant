@@ -12,6 +12,7 @@ const state = {
   calData: null,
   calRecognized: null,
   llmCommentEnabled: false,
+  cardCounter: null,
 };
 
 const seatName = { self: "你", left: "左家", right: "右家", unknown: "未知", none: "无 / 领出" };
@@ -23,6 +24,8 @@ const actionName = {
   bid: "建议夺权",
   bid_cautious: "可谨慎夺权",
   skip_bid: "暂不夺权",
+  waiting: "等待轮到你出牌",
+  no_play: "无牌可出 · 跳过决策",
 };
 
 function displayRank(rank) {
@@ -108,7 +111,7 @@ function topText(current) {
 function renderAdvice(advice) {
   const recommendation = $("recommendation");
   const rec = advice?.recommended;
-  recommendation.classList.remove("empty", "review", "pass");
+  recommendation.classList.remove("empty", "review", "pass", "waiting", "no-play");
   if (!rec) {
     recommendation.classList.add("empty");
     recommendation.querySelector("strong").textContent = "等待实时画面";
@@ -117,6 +120,8 @@ function renderAdvice(advice) {
   } else {
     if (rec.action === "review") recommendation.classList.add("review");
     if (rec.action === "pass") recommendation.classList.add("pass");
+    if (rec.action === "waiting") recommendation.classList.add("waiting");
+    if (rec.action === "no_play") recommendation.classList.add("no-play");
     recommendation.querySelector("strong").textContent = rec.text || actionName[rec.action] || "—";
     recommendation.querySelector("p").textContent = rec.reason || "暂无说明";
     $("legalCount").textContent = `合法方案 ${advice.legal_move_count ?? 0}`;
@@ -163,6 +168,10 @@ function renderUncertainties(items) {
 
 function renderState(current) {
   $("stageText").textContent = stageName[current.stage] || "未知";
+  $("turnText").textContent = current.stage === "bidding"
+    ? "夺权判定"
+    : current.no_play ? "无牌可出"
+      : current.own_turn ? "轮到我出牌" : "等待他人出牌";
   $("landlordText").textContent = seatName[current.landlord] || "未知";
   $("targetText").textContent = seatName[current.target_seat] || "未知";
   const orderBasis = $("orderBasis");
@@ -195,6 +204,62 @@ function renderState(current) {
   $("targetSelect").value = current.target_seat || "none";
   $("stageSelect").value = current.stage || "play";
   $("ownTurn").checked = Boolean(current.own_turn);
+  $("noPlay").checked = Boolean(current.no_play);
+}
+
+function renderCardCounter(data) {
+  if (!data) return;
+  state.cardCounter = data;
+  $("counterTurns").textContent = `${data.turns || 0} 手`;
+  $("counterPlayed").textContent = `${data.total_played || 0} 张`;
+  $("counterUnseen").textContent = `${data.unseen_total ?? "—"} 张`;
+  $("counterOpponents").textContent = data.opponent_total != null ? `${data.opponent_total} 张` : "—";
+
+  const chips = (containerId, items, emptyText) => {
+    const box = $(containerId);
+    box.replaceChildren();
+    if (!items || !items.length) {
+      const span = document.createElement("span");
+      span.className = "muted";
+      span.textContent = emptyText;
+      box.appendChild(span);
+      return;
+    }
+    items.forEach((item) => {
+      const chip = document.createElement("span");
+      chip.className = "counter-chip";
+      chip.textContent = typeof item === "string" ? item : item.text || `${item.rank} ${item.count}`;
+      box.appendChild(chip);
+    });
+  };
+  chips("highUnseen", Object.entries(data.high_unseen || {}).map(([rank, count]) => `${rank} × ${count}`), "暂无数据");
+  chips("possibleBombs", (data.possible_bombs || []).map((item) => item.text), "暂未发现可能成炸弹的点数");
+
+  const grid = $("unseenGrid");
+  grid.replaceChildren();
+  const ranks = Object.entries(data.unseen_by_rank || {});
+  if (!ranks.length) {
+    const span = document.createElement("span");
+    span.className = "muted";
+    span.textContent = "暂无数据";
+    grid.appendChild(span);
+  } else {
+    ranks.forEach(([rank, count]) => {
+      const cell = document.createElement("div");
+      cell.className = "counter-rank";
+      const label = document.createElement("small");
+      label.textContent = displayRank(rank);
+      const value = document.createElement("strong");
+      value.textContent = String(count);
+      cell.append(label, value);
+      grid.appendChild(cell);
+    });
+  }
+
+  renderList("playLog", (data.history || []).map((item) => {
+    const seat = seatName[item.seat] || item.seat;
+    return `${item.index}. ${seat} · ${item.text || "无"}（${item.type_name || "未知"}）`;
+  }));
 }
 
 function applyResult(result, preserveVisualState = false) {
@@ -205,6 +270,7 @@ function applyResult(result, preserveVisualState = false) {
   renderState(state.current);
   renderAdvice(state.current.advice);
   renderUncertainties(result.uncertainties || []);
+  if (result.card_counter) renderCardCounter(result.card_counter);
 }
 
 async function analyzeImageData(dataUrl) {
@@ -253,7 +319,8 @@ async function reanalyze() {
     landlord: $("landlordSelect").value,
     target_seat: $("targetSelect").value,
     stage: $("stageSelect").value,
-    own_turn: $("ownTurn").checked,
+    own_turn: $("ownTurn").checked && $("stageSelect").value !== "waiting",
+    no_play: $("noPlay").checked,
   };
   try {
     const result = await postJSON("/api/reanalyze", { state: corrected });
@@ -282,14 +349,39 @@ async function loadSample(number) {
 
 $("fileInput").addEventListener("change", (event) => handleFile(event.target.files[0]));
 $("reanalyzeButton").addEventListener("click", reanalyze);
-$("clearButton").addEventListener("click", () => {
-  state.current = null;
-  state.lastFileData = null;
-  $("fileInput").value = "";
-  $("preview").hidden = true;
-  $("emptyState").hidden = false;
-  renderAdvice(null);
-  renderUncertainties([]);
+
+async function newGame() {
+  try {
+    const status = await postJSON("/api/new-game", {});
+    state.current = null;
+    state.lastFileData = null;
+    state.pendingResult = null;
+    state.monitorSeq = 0;
+    $("fileInput").value = "";
+    $("preview").hidden = true;
+    $("emptyState").hidden = false;
+    $("liveTag").hidden = true;
+    renderAdvice(null);
+    renderUncertainties([]);
+    renderMonitor(status);
+    renderComment(status.comment);
+    if (status.card_counter) renderCardCounter(status.card_counter);
+    schedulePoll();
+  } catch (error) {
+    $("monitorError").hidden = false;
+    $("monitorError").textContent = `新开一局失败：${error.message}`;
+  }
+}
+
+$("newGameButton").addEventListener("click", newGame);
+$("clearButton").addEventListener("click", newGame);
+$("counterResetButton").addEventListener("click", async () => {
+  try {
+    renderCardCounter(await postJSON("/api/card-counter/reset", {}));
+  } catch (error) {
+    $("monitorError").hidden = false;
+    $("monitorError").textContent = `清空记牌失败：${error.message}`;
+  }
 });
 
 ["dragenter", "dragover"].forEach((name) => $("dropZone").addEventListener(name, (event) => {
@@ -405,6 +497,8 @@ function renderMonitor(status) {
       list.appendChild(li);
     });
   }
+
+  if (status.card_counter) renderCardCounter(status.card_counter);
 
   const changed = status.seq !== state.monitorSeq;
   state.monitorSeq = status.seq;

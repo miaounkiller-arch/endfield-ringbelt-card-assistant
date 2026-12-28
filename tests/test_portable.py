@@ -119,19 +119,6 @@ class OllamaUrlTests(unittest.TestCase):
                 else:
                     os.environ[key] = value
 
-    def test_config_tool_normalize(self):
-        tool_dir = str(ROOT / "游戏配置工具")
-        sys.path.insert(0, tool_dir)
-        try:
-            module = importlib.import_module("游戏配置工具")
-            self.assertEqual(module.normalize_ollama_url("10.0.0.2:11434/"),
-                             "http://10.0.0.2:11434")
-            self.assertEqual(module.normalize_ollama_url(""), "http://127.0.0.1:11434")
-        finally:
-            if tool_dir in sys.path:
-                sys.path.remove(tool_dir)
-
-
 class FrontendTests(unittest.TestCase):
     def test_calibrator_ollama_url_configurable(self):
         html = (ROOT / "视频校准工具" / "视频校准工具.html").read_text(encoding="utf-8")
@@ -317,7 +304,7 @@ class EnvironmentCheckTests(unittest.TestCase):
         for item in checks:
             self.assertIn(item["level"], ("ok", "warn", "fail"))
             self.assertTrue(item["detail"])
-        for expected in ("Python 版本", "运行依赖", "牌面模板库", "游戏配置",
+        for expected in ("Python 版本", "运行依赖", "牌面模板库", "环带斗牌布局",
                          "项目目录写权限", "本地 AI（Ollama）"):
             self.assertIn(expected, names)
         if sys.version_info >= be.MIN_PYTHON:

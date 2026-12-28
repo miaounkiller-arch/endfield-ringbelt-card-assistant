@@ -230,6 +230,17 @@ class CommentAssistant:
                 self.error = None
             return self.status()
 
+    def reset(self) -> dict:
+        """新开一局时清空上一局的点评与去重签名，避免残留点评串局。"""
+        with self._lock:
+            self._gen += 1
+            self._job = None
+            self._pending = False
+            self._last_sig = None
+            self.latest = None
+            self.error = None
+            return self.status()
+
     def request(self, state: dict, advice: dict, force: bool = False) -> None:
         """由分析链路调用，立即返回；不阻塞调用线程。"""
         with self._lock:

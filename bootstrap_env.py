@@ -4,12 +4,11 @@
     1. 若便携包自带 Windows 内置运行环境（runtime/，无需系统 Python），直接使用它
     2. 否则创建项目专用虚拟环境（.venv；若该目录来自其它平台则自动改用 .venv-<平台>）
        并安装 requirements.txt 中的运行依赖（离线设备可提前拷入同平台 .venv）
-    3. 启动对应工具（牌局助手 / 游戏配置工具 / 视频校准工具）或运行环境自检
+    3. 启动对应工具（环带斗牌牌局助手 / 视频校准工具）或运行环境自检
 
 用法：
     python bootstrap_env.py                 显示交互菜单（start.bat / start.sh 默认进入）
     python bootstrap_env.py assistant       启动环带斗牌牌局助手（默认 8765，占用时自动 +1）
-    python bootstrap_env.py config          启动游戏配置工具（默认 8770）
     python bootstrap_env.py calibrate       浏览器打开视频校准工具（本地静态页面）
     python bootstrap_env.py check           运行环境自检
     python bootstrap_env.py install         仅创建虚拟环境并安装/修复依赖
@@ -37,12 +36,10 @@ EMBEDDED_MARKER = "EMBEDDED.txt"
 VENV_BASE = ROOT / ".venv"
 REQUIREMENTS = ROOT / "requirements.txt"
 APP_SCRIPT = ROOT / "app.py"
-CONFIG_SCRIPT = ROOT / "游戏配置工具" / "游戏配置工具.py"
 CALIBRATOR_HTML = ROOT / "视频校准工具" / "视频校准工具.html"
 SELF_CHECK_SCRIPT = ROOT / "环境自检.py"
 
 DEFAULT_APP_PORT = 8765
-DEFAULT_CONFIG_PORT = 8770
 DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434"
 MIN_PYTHON = (3, 9)
 
@@ -327,11 +324,10 @@ def show_menu(no_browser: bool = False, index_url: str | None = None) -> int:
             print("=" * 62)
             print("  明日方舟终末地环带斗牌辅助工具 · 启动菜单")
             print("=" * 62)
-            print("  1  牌局助手（截图导入 / 实时监控 / 手动校准）    默认 8765")
-            print("  2  游戏配置工具（切换 / 编辑游戏布局）            默认 8770")
-            print("  3  视频校准工具（浏览器打开 · 逐帧手动标注）")
-            print("  4  环境自检（Python / 依赖 / 模板 / Ollama）")
-            print("  5  仅安装或修复运行环境")
+            print("  1  牌局助手（实时监控 / 记牌器 / 夺权与出牌决策）  默认 8765")
+            print("  2  视频校准工具（浏览器打开 · 逐帧手动标注）")
+            print("  3  环境自检（Python / 依赖 / 模板 / Ollama）")
+            print("  4  仅安装或修复运行环境")
             print("  0  退出")
             try:
                 choice = input("请输入序号（直接回车 = 启动 1 牌局助手）：").strip().lower()
@@ -346,21 +342,18 @@ def show_menu(no_browser: bool = False, index_url: str | None = None) -> int:
                 if choice in ("1", "助手", "assistant", "app"):
                     launch_server(APP_SCRIPT, "环带斗牌牌局助手", DEFAULT_APP_PORT, no_browser, index_url)
                     _pause()
-                elif choice in ("2", "配置", "配置工具", "config"):
-                    launch_server(CONFIG_SCRIPT, "游戏配置工具", DEFAULT_CONFIG_PORT, no_browser, index_url)
-                    _pause()
-                elif choice in ("3", "校准", "校准工具", "calibrate"):
+                elif choice in ("2", "校准", "校准工具", "calibrate"):
                     open_calibrator()
                     _pause()
-                elif choice in ("4", "自检", "check"):
+                elif choice in ("3", "自检", "check"):
                     run_self_check()
                     _pause()
-                elif choice in ("5", "安装", "install"):
+                elif choice in ("4", "安装", "install"):
                     py = ensure_environment(index_url)
                     print(f"[完成] 运行环境已就绪：{py}")
                     _pause()
                 else:
-                    print("无效选项，请输入 0~5。")
+                    print("无效选项，请输入 0~4。")
             except KeyboardInterrupt:
                 print("\n已中断，返回菜单。")
                 continue
@@ -417,13 +410,11 @@ def main(argv: list[str] | None = None) -> int:
 
         if command in ("assistant", "app", "main", "助手", "主程序", "1"):
             return launch_server(APP_SCRIPT, "环带斗牌牌局助手", DEFAULT_APP_PORT, no_browser, index_url)
-        if command in ("config", "configtool", "配置", "配置工具", "2"):
-            return launch_server(CONFIG_SCRIPT, "游戏配置工具", DEFAULT_CONFIG_PORT, no_browser, index_url)
-        if command in ("calibrate", "calibration", "校准", "校准工具", "3"):
+        if command in ("calibrate", "calibration", "校准", "校准工具", "2"):
             return open_calibrator()
-        if command in ("check", "selfcheck", "自检", "4"):
+        if command in ("check", "selfcheck", "自检", "3"):
             return run_self_check()
-        if command in ("install", "setup", "安装", "5"):
+        if command in ("install", "setup", "安装", "4"):
             py = ensure_environment(index_url)
             print(f"[完成] 运行环境已就绪：{py}")
             return 0

@@ -35,7 +35,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_TOP_NAME = "明日方舟终末地环带斗牌辅助工具"
-PACKAGE_VERSION = "1.2.0"
+PACKAGE_VERSION = "1.3.0"
 ONECLICK_DIR = "可选AI"
 BASE_REQUIRED_FILES = [
     "快速开始.txt",
@@ -70,9 +70,9 @@ REQUIRED_FILES = [
     "环境自检.py",
     "requirements.txt",
     "使用说明.md",
-    "切换游戏使用说明.md",
     "app.py",
-    "game_profile.py",
+    "layout.py",
+    "card_counter.py",
     "image_io.py",
     "atomic_io.py",
     "local_http.py",
@@ -82,9 +82,6 @@ REQUIRED_FILES = [
     "AI牌面识别.py",
     "视频校准工具/视频校准工具.html",
     "视频校准工具/导入模板.py",
-    "游戏配置工具/游戏配置工具.py",
-    "游戏配置工具/游戏配置工具.html",
-    "游戏配置/明日方舟终末地环带斗牌.json",
     "assets/templates/manifest.json",
     "calibration/cal1_120s.jpg",
 ] + BASE_REQUIRED_FILES

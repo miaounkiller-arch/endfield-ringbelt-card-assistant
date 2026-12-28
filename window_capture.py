@@ -14,16 +14,16 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from game_profile import current as _game_profile
+from layout import LAYOUT as _PROFILE
 from image_io import anonymize_ids, imread
 
 ROOT = Path(__file__).resolve().parent
 SAMPLES = ROOT / "samples"
 
 DEMO_HWND = -1
-# 居中裁切的目标画幅跟随当前游戏配置的参考分辨率（默认 1920x1080 = 16:9），
+# 居中裁切的目标画幅跟随环带斗牌的参考分辨率（1920x1080 = 16:9），
 # 否则 16:9 画面会被多裁掉左右两侧再拉伸，模板位置整体偏移。
-_REFERENCE = _game_profile().get("reference") or {}
+_REFERENCE = _PROFILE.get("reference") or {}
 TARGET_RATIO = float(_REFERENCE.get("w") or 1920) / float(_REFERENCE.get("h") or 1080)
 
 # 实时窗口捕获依赖 Win32 API，仅 Windows 可用；其它系统下保留「演示模式」。

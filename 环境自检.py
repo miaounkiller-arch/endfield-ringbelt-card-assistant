@@ -22,10 +22,9 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import bootstrap_env  # noqa: E402  （同目录的跨平台启动器，仅标准库）
+import layout  # noqa: E402  （环带斗牌固定布局）
 
 EXPECTED_VISION_KEYS = ("qwen2.5vl", "qwen2.5-vl", "qwen3-vl", "llava", "minicpm-v", "moondream", "vision")
-REQUIRED_PROFILE_KEYS = ("name", "reference", "hand_roi", "top_roi", "count_rois", "play_rois",
-                         "landlord_badge_rois", "card_settings", "template_dir")
 DEMO_FILES = ("cal1_120s.jpg", "cal2_82s.jpg", "cal3_55s.jpg", "cal4_175s.jpg", "cal5_232s.jpg")
 
 
@@ -86,36 +85,9 @@ def check_dependencies() -> dict:
                  "之后用 start.bat / sh start.sh 启动即可。")
 
 
-def _active_profile() -> tuple[str, Path, dict | None, str]:
-    """解析当前生效的游戏配置：返回 (配置名, 配置文件路径, 数据或 None, 解析错误信息)。"""
-    profile_dir = ROOT / "游戏配置"
-    active = "明日方舟终末地环带斗牌"
-    active_file = profile_dir / "当前配置.txt"
-    if active_file.is_file():
-        try:
-            value = active_file.read_text(encoding="utf-8").strip()
-            if value:
-                active = value[:-5] if value.endswith(".json") else value
-        except OSError:
-            pass
-    env_profile = os.environ.get("DOUDIZHU_PROFILE", "").strip()
-    if env_profile:
-        active = env_profile[:-5] if env_profile.endswith(".json") else env_profile
-    current_path = profile_dir / f"{active}.json"
-    if not current_path.is_file():
-        return active, current_path, None, ""
-    try:
-        data = json.loads(current_path.read_text(encoding="utf-8"))
-    except Exception as error:
-        return active, current_path, None, str(error)
-    return active, current_path, data if isinstance(data, dict) else None, ""
-
-
 def _active_template_dir() -> Path:
-    """当前生效配置的模板目录（与识别器一致）；配置缺失/损坏时回退默认目录。"""
-    _active, _path, data, _error = _active_profile()
-    template_dir = (data or {}).get("template_dir") or "assets/templates"
-    return (ROOT / str(template_dir)).resolve()
+    """环带斗牌固定模板目录（与识别器一致）。"""
+    return (ROOT / str(layout.LAYOUT.get("template_dir") or "assets/templates")).resolve()
 
 
 def check_templates() -> dict:
@@ -144,36 +116,19 @@ def check_templates() -> dict:
     return _item("ok", "牌面模板库", detail)
 
 
-def check_profiles() -> dict:
-    profile_dir = ROOT / "游戏配置"
-    if not profile_dir.is_dir():
-        return _item("fail", "游戏配置", "缺少 游戏配置/ 目录",
-                     "识别器会用内置默认布局兜底，但无法切换游戏；建议恢复 游戏配置/ 目录或重新创建。")
-    files = sorted(profile_dir.glob("*.json"))
-    if not files:
-        return _item("fail", "游戏配置", "游戏配置/ 下没有 *.json 配置文件",
-                     "用 游戏配置工具 新建配置，或从备份恢复 游戏配置/ 目录。")
-
-    active, current_path, data, error = _active_profile()
-    if not current_path.is_file():
-        names = "、".join(path.stem for path in files[:5])
-        return _item("warn", "游戏配置", f"当前生效配置“{active}”找不到（现有：{names}）",
-                     "修改 游戏配置/当前配置.txt 或环境变量 DOUDIZHU_PROFILE，或用配置工具切换。")
-    if data is None:
-        return _item("fail", "游戏配置", f"{current_path.name} 解析失败：{error or '内容不是 JSON 对象'}",
-                     "用 游戏配置工具 修正，或从备份恢复该配置文件。")
-    missing_keys = [key for key in REQUIRED_PROFILE_KEYS if key not in data]
-    if missing_keys:
-        return _item("warn", "游戏配置",
-                     f"{current_path.name} 缺少字段：{', '.join(missing_keys)}（缺项会用内置兜底值）",
-                     "建议用 游戏配置工具 检查并保存一份完整配置。")
+def check_layout() -> dict:
+    data = layout.LAYOUT
+    missing = [key for key in layout.REQUIRED_KEYS if key not in data]
+    if missing:
+        return _item("fail", "环带斗牌布局", f"layout.py 缺少字段：{', '.join(missing)}")
     template_dir = _active_template_dir()
     if not template_dir.is_dir():
-        return _item("warn", "游戏配置",
-                     f"当前配置“{active}”的模板目录不存在：{data.get('template_dir')}",
-                     "用 视频校准工具 为新游戏裁模板，或用 游戏配置工具 改回正确 template_dir。")
-    return _item("ok", "游戏配置",
-                 f"当前生效：{active}（共 {len(files)} 个配置；模板目录 {data.get('template_dir')}）")
+        return _item("warn", "环带斗牌布局",
+                     f"模板目录不存在：{data.get('template_dir')}",
+                     "请确认项目完整解压，包含 assets/templates/ 目录。")
+    ref = data.get("reference") or {}
+    return _item("ok", "环带斗牌布局",
+                 f"{data.get('name')} · 参考画幅 {ref.get('w')}×{ref.get('h')} · 模板目录 {data.get('template_dir')}")
 
 
 def check_screenshots() -> dict:
@@ -204,8 +159,7 @@ def check_writable() -> dict:
 
 def check_ports() -> list[dict]:
     items: list[dict] = []
-    for label, preferred in (("牌局助手端口", bootstrap_env.DEFAULT_APP_PORT),
-                             ("游戏配置工具端口", bootstrap_env.DEFAULT_CONFIG_PORT)):
+    for label, preferred in (("牌局助手端口", bootstrap_env.DEFAULT_APP_PORT),):
         if bootstrap_env.port_available(preferred):
             items.append(_item("ok", label, f"{preferred} 可用"))
         else:
@@ -250,7 +204,7 @@ def run_checks() -> list[dict]:
         check_project_env(),
         check_dependencies(),
         check_templates(),
-        check_profiles(),
+        check_layout(),
         check_screenshots(),
         check_writable(),
     ]

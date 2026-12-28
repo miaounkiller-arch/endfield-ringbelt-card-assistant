@@ -1,4 +1,4 @@
-"""本次优化的回归测试：性能路径、监控线程、HTTP 加固、配置工具校验、评估脚本与校准集成。"""
+"""回归测试：性能路径、监控线程、HTTP 加固、固定布局、评估脚本与校准集成。"""
 import importlib
 import http.client
 import json
@@ -114,74 +114,6 @@ class LocalHttpGuardTests(unittest.TestCase):
         self.assertIsNotNone(local_http.rejection("POST", {**local, "Origin": "null"}))
 
 
-class ConfigToolSecurityTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        tool_dir = str(ROOT / "游戏配置工具")
-        sys.path.insert(0, tool_dir)
-        try:
-            cls.tool = importlib.import_module("游戏配置工具")
-        finally:
-            if tool_dir in sys.path:
-                sys.path.remove(tool_dir)
-
-    def test_profile_name_validation(self):
-        valid = self.tool.valid_profile_name
-        self.assertEqual(valid("欢乐斗地主"), "欢乐斗地主")
-        self.assertEqual(valid("demo.json"), "demo")
-        for bad in ("", "..", "../x", "..\\x", "a/b", "a\\b", "CON", "nul", "x.", "a:b", "a*b"):
-            self.assertIsNone(valid(bad), bad)
-
-    def test_http_rejects_traversal_and_cross_site(self):
-        tool = self.tool
-        with tempfile.TemporaryDirectory() as tmp:
-            saved = (tool.gp.PROFILE_DIR, tool.gp.ACTIVE_FILE)
-            tool.gp.PROFILE_DIR = Path(tmp) / "profiles"
-            tool.gp.PROFILE_DIR.mkdir()
-            tool.gp.ACTIVE_FILE = tool.gp.PROFILE_DIR / "当前配置.txt"
-            (tool.gp.PROFILE_DIR / "demo.json").write_text('{"name": "demo"}', encoding="utf-8")
-            (tool.gp.PROFILE_DIR / "keep.json").write_text('{"name": "keep"}', encoding="utf-8")
-            (Path(tmp) / "victim.json").write_text('{"secret": 1}', encoding="utf-8")
-            server = ThreadingHTTPServer(("127.0.0.1", 0), tool.Handler)
-            port = server.server_address[1]
-            threading.Thread(target=server.serve_forever, daemon=True).start()
-
-            def post(path, body, headers=None):
-                request = urllib.request.Request(
-                    f"http://127.0.0.1:{port}{path}", data=json.dumps(body).encode("utf-8"),
-                    headers={"Content-Type": "application/json", **(headers or {})})
-                try:
-                    with urllib.request.urlopen(request, timeout=5) as response:
-                        return response.status, json.loads(response.read())
-                except urllib.error.HTTPError as error:
-                    return error.code, json.loads(error.read())
-
-            try:
-                self.assertEqual(post("/api/delete", {"name": "../victim"})[0], 400)
-                self.assertTrue((Path(tmp) / "victim.json").is_file(), "目录外的文件不能被删除")
-                self.assertEqual(post("/api/delete", {"name": "demo"})[0], 200)
-                self.assertEqual(post("/api/delete", {"name": "demo"})[0], 404)
-                self.assertEqual(post("/api/delete", {"name": "keep"}, {"Content-Type": "text/plain"})[0], 403)
-                self.assertEqual(post("/api/delete", {"name": "keep"}, {"Origin": "http://evil.example"})[0], 403)
-                self.assertTrue((tool.gp.PROFILE_DIR / "keep.json").is_file())
-                # 读接口不能借绝对路径读目录外的 JSON
-                request = urllib.request.Request(
-                    f"http://127.0.0.1:{port}/api/profile?name={Path(tmp) / 'victim.json'}")
-                with self.assertRaises(urllib.error.HTTPError) as ctx:
-                    urllib.request.urlopen(request, timeout=5)
-                self.assertEqual(ctx.exception.code, 404)
-                # DNS rebinding：Host 不是本地地址直接拒绝
-                request = urllib.request.Request(
-                    f"http://127.0.0.1:{port}/api/profiles", headers={"Host": "evil.example"})
-                with self.assertRaises(urllib.error.HTTPError) as ctx:
-                    urllib.request.urlopen(request, timeout=5)
-                self.assertEqual(ctx.exception.code, 403)
-            finally:
-                server.shutdown()
-                server.server_close()
-                tool.gp.PROFILE_DIR, tool.gp.ACTIVE_FILE = saved
-
-
 class AdviceShapeTests(unittest.TestCase):
     KEYS = {"recommended", "conditional_recommendation", "reasons", "alternatives",
             "risks", "legal_move_count", "context"}
@@ -262,20 +194,20 @@ class RecognizerOptimizationTests(unittest.TestCase):
         self.assertEqual([u for u in cal3["uncertainties"] if u["severity"] == "high"], [])
 
 
-class ProfileUnificationTests(unittest.TestCase):
-    def test_template_dirs_follow_profile(self):
+class LayoutTests(unittest.TestCase):
+    def test_all_modules_share_fixed_layout(self):
         import bootstrap_templates as bt
         import recognizer
-        from game_profile import current as profile
+        from layout import LAYOUT
 
-        expected = (ROOT / profile().get("template_dir", "assets/templates")).resolve()
+        expected = (ROOT / LAYOUT.get("template_dir", "assets/templates")).resolve()
         self.assertEqual(Path(recognizer.TEMPLATE_DIR).resolve(), expected)
         self.assertEqual(Path(calibration_service.TEMPLATE_DIR).resolve(), expected)
         self.assertEqual(Path(bt.OUT).resolve(), expected)
-        self.assertEqual(bt.COUNT_ROIS, {k: tuple(v) for k, v in profile()["count_rois"].items()})
-        self.assertEqual(bt.HAND_ROI, tuple(profile()["hand_roi"]))
+        self.assertEqual(bt.COUNT_ROIS, {k: tuple(v) for k, v in LAYOUT["count_rois"].items()})
+        self.assertEqual(bt.HAND_ROI, tuple(LAYOUT["hand_roi"]))
 
-    def test_import_calibration_writes_into_profile_template_dir(self):
+    def test_import_calibration_writes_into_template_dir(self):
         from tests.test_new_calibration import TRUTH as CAL_TRUTH
 
         truth = CAL_TRUTH["cal1_120s.jpg"]

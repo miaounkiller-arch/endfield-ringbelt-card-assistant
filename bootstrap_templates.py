@@ -6,17 +6,16 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from atomic_io import atomic_write_text
-from game_profile import current as _game_profile
+from layout import LAYOUT as _PROFILE
 from image_io import imread, imwrite
 from recognizer import count_glyphs, normalize_glyph  # 与识别器共用同一份实现，避免两边取样口径漂移
 
 ROOT = Path(__file__).resolve().parent
 CALIBRATION = ROOT / "calibration"
-_PROFILE = _game_profile()
 OUT = ROOT / _PROFILE.get("template_dir", "assets/templates")
 OUT.mkdir(parents=True, exist_ok=True)
 
-# 画幅与各 ROI 都跟随当前游戏配置（默认 1920x1080 铺满）。
+# 环带斗牌固定画幅与各 ROI（1920x1080 铺满）。
 REFERENCE_W, REFERENCE_H = int(_PROFILE["reference"]["w"]), int(_PROFILE["reference"]["h"])
 HAND_ROI = tuple(_PROFILE["hand_roi"])
 TOP_ROI = tuple(_PROFILE["top_roi"])

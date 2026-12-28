@@ -22,7 +22,7 @@ import cv2
 import numpy as np
 
 import ollama_util
-from game_profile import current as _game_profile
+from layout import LAYOUT as _PROFILE
 
 DEFAULT_MODEL = "qwen2.5vl:7b"
 DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434"
@@ -36,8 +36,8 @@ def normalize_ollama_url(raw: str | None) -> str:
 OLLAMA_URL = normalize_ollama_url(os.environ.get("OLLAMA_URL") or os.environ.get("OLLAMA_HOST"))
 
 # 手牌区（比识别器的 HAND_ROI 略放宽，含大小王竖排 JOKER 字样的完整牌面）
-# 1920x1080 坐标系：x1,y1,x2,y2；从游戏配置读取（换游戏可改）。
-HAND_CROP = tuple(_game_profile().get("hand_zoom_crop") or (540, 665, 1420, 860))
+# 1920x1080 坐标系：x1,y1,x2,y2；来自环带斗牌固定布局。
+HAND_CROP = tuple(_PROFILE.get("hand_zoom_crop") or (540, 665, 1420, 860))
 HAND_PROMPT = (
     "这是斗地主手牌区域的放大图，一排牌从左到右横排。\n"
     "请仔细识别每一张牌的牌点（从左到右）。\n"

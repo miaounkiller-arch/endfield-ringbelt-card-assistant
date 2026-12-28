@@ -155,6 +155,25 @@ class WindowMonitor:
         self._capture_wake.set()
         return self.status()
 
+    def reset(self) -> dict:
+        """新开一局：清空上一局的识别结果、日志与变化基准，并强制重新分析下一帧。"""
+        with self._lock:
+            self.latest = None
+            self.frame_jpeg = None
+            self.frame_raw = None
+            self.seq = 0
+            self._pending = None
+            self._compare_signature = None
+            self._last_analysis_ts = 0.0
+            self._demo_index = 0
+            self._demo_hold = 0.0
+            self.log.clear()
+            self._log("已新开一局，记牌器与界面已重置。")
+            self._force.set()
+            self._capture_wake.set()
+            self._worker_wake.set()
+        return self.status()
+
     def _target_name(self, config: dict) -> str:
         if config["hwnd"] == wc.DEMO_HWND:
             return "演示模式（循环播放 4 张实机截图）"
@@ -277,6 +296,8 @@ class WindowMonitor:
             state = result.get("state", {})
             rec = (state.get("advice") or {}).get("recommended") or {}
             stage = {"play": "出牌", "bidding": "夺权", "waiting": "等待"}.get(state.get("stage"), "未知")
+            if state.get("stage") == "play":
+                stage += " · 轮到我" if state.get("own_turn") else " · 等待他人"
             unsure = len(result.get("uncertainties") or [])
             score = job["score"]
             threshold = SENSITIVITY[self.config["sensitivity"]]

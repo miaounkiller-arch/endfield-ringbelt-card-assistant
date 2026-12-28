@@ -133,8 +133,9 @@ h3 { font-size: 14px; color: #d9e2d8; }
   padding: 7px 12px;
 }
 .sample-row button:hover, .ghost:hover { border-color: var(--accent); }
+#newGameButton { border-color: rgba(230,185,92,.55); color: #f1dfb6; background: rgba(230,185,92,.12); }
 
-.status-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.status-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
 .status-grid > div { min-height: 76px; padding: 13px; border-radius: 14px; background: rgba(255,255,255,.045); }
 .status-grid small { display: block; color: var(--muted); margin-bottom: 8px; }
 .status-grid strong { font-size: 15px; word-break: break-all; }
@@ -149,6 +150,8 @@ h3 { font-size: 14px; color: #d9e2d8; }
 .recommendation p { margin: 0; color: #cbd5cb; line-height: 1.65; }
 .recommendation.review { border-color: rgba(230,185,92,.55); background: linear-gradient(135deg, #4a3b1f, #18231f); }
 .recommendation.pass { border-color: rgba(255,138,117,.35); background: linear-gradient(135deg, #442b27, #18231f); }
+.recommendation.waiting { border-color: rgba(159,170,162,.35); background: linear-gradient(135deg, #25302b, #18231f); }
+.recommendation.no-play { border-color: rgba(230,185,92,.6); background: linear-gradient(135deg, #4b3d22, #18231f); }
 .conditional { margin-top: 12px; padding: 14px 16px; border-left: 3px solid var(--warning); border-radius: 12px; background: rgba(230,185,92,.09); color: #f1dfb6; line-height: 1.6; }
 
 .llm-model { width: 168px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-soft); color: var(--text); font-size: 12px; }
@@ -225,6 +228,23 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
 .played-box input { margin-top: 10px; }
 .turn-check { display: flex; align-items: center; gap: 9px; margin-top: 14px; color: #cbd4cb; }
 .turn-check input { width: auto; accent-color: var(--accent); }
+.turn-check-row { display: flex; flex-wrap: wrap; gap: 18px; }
+
+/* ---- 记牌器与剩余牌分析 ---- */
+.counter-panel { grid-column: 1 / -1; border-color: rgba(230, 185, 92, .25); }
+.counter-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.counter-stats > div { padding: 14px 16px; border-radius: 14px; background: rgba(255,255,255,.045); }
+.counter-stats small { display: block; color: var(--muted); margin-bottom: 7px; }
+.counter-stats strong { font-size: 22px; color: var(--accent-strong); }
+.counter-block { margin-top: 18px; }
+.counter-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.counter-chip { padding: 7px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; color: #f1dfb6; background: rgba(230,185,92,.12); border: 1px solid rgba(230,185,92,.32); }
+.counter-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 8px; margin-top: 10px; }
+.counter-rank { padding: 9px 6px; text-align: center; border-radius: 10px; background: rgba(255,255,255,.05); border: 1px solid var(--line); }
+.counter-rank small { display: block; color: var(--muted); font-size: 12px; }
+.counter-rank strong { display: block; margin-top: 4px; font-size: 17px; color: var(--text); }
+.counter-log { max-height: 220px; overflow-y: auto; }
+.counter-log li { font-size: 13px; }
 .uncertainty-box { background: rgba(230,185,92,.06); border-color: rgba(230,185,92,.2); }
 .uncertainty-box li.severity-high::before { background: var(--danger); }
 .uncertainty-box li.severity-medium::before { background: var(--warning); }
@@ -269,7 +289,7 @@ footer { margin-top: 20px; color: var(--muted); text-align: center; font-size: 1
 @media (max-width: 700px) {
   .shell { width: min(100% - 20px, 1480px); padding-top: 16px; }
   .hero, .panel-title { align-items: flex-start; flex-direction: column; }
-  .status-grid, .insight-grid, .played-grid { grid-template-columns: 1fr; }
+  .status-grid, .insight-grid, .played-grid, .counter-stats { grid-template-columns: 1fr; }
   .editor-grid, .monitor-bar { grid-template-columns: 1fr 1fr; }
   .drop-zone, #preview { min-height: 250px; }
   .cal-grid { grid-template-columns: 1fr; }
