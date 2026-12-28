@@ -236,6 +236,8 @@ class Handler(BaseHTTPRequestHandler):
         reason = local_http.rejection(method, self.headers, self.server.server_address[0])
         if reason is None:
             return False
+        local_http.drain_body(self)
+        self.close_connection = True
         self._json({"error": reason}, 403)
         return True
 

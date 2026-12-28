@@ -11,6 +11,12 @@ VALUE = {rank: index + 3 for index, rank in enumerate(RANKS)}
 DISPLAY = {"SJ": "小王", "BJ": "大王"}
 SUITS = "♠♥♣♦♤♡♧♢♦️♥️♣️♠️"
 
+# 带翅膀组合的枚举上限：按点数升序枚举（优先用小牌当翅膀），
+# 超出上限的极端牌型会被截断，用于把 generate_moves 控制在几毫秒内。
+MAX_AIRPLANE_SINGLE_WINGS = 35
+MAX_AIRPLANE_PAIR_WINGS = 20
+MAX_FOUR_TWO_WINGS = 35
+
 TYPE_NAMES = {
     "single": "单张",
     "pair": "对子",
@@ -111,33 +117,41 @@ def _consecutive(values: list[int]) -> bool:
 
 
 def _airplane_classification(counts: Counter, total: int) -> Optional[Move]:
-    triple_values = sorted(VALUE[rank] for rank, count in counts.items() if count == 3 and VALUE[rank] <= VALUE["A"])
+    # 飞机链上的点数只需 ≥3 张：炸弹可以拆出三张当飞机身（如 3333 444 5 6 → 333 444 3 6），
+    # 与 generate_moves 的取牌口径保持一致，否则生成的飞机着法会被 classify 判为非法。
+    triple_values = sorted(VALUE[rank] for rank, count in counts.items() if count >= 3 and VALUE[rank] <= VALUE["A"])
     chains = []
     for start in range(len(triple_values)):
-        for end in range(start + 2, len(triple_values) + 1):
-            chain = triple_values[start:end]
-            if _consecutive(chain):
-                chains.append(chain)
+        chain = [triple_values[start]]
+        for value in triple_values[start + 1:]:
+            if value != chain[-1] + 1:
+                break
+            chain = chain + [value]
+            if len(chain) >= 2:
+                chains.append(list(chain))
     for chain in sorted(chains, key=len, reverse=True):
         size = len(chain)
+        if total not in (size * 3, size * 4, size * 5):
+            continue
+        remainder = Counter(counts)
+        for value in chain:
+            remainder[RANKS[value - 3]] -= 3
+        if any(count < 0 for count in remainder.values()):
+            continue
+        leftover = +remainder  # 去掉 0 计数，只留翅膀牌
+        left_total = sum(leftover.values())
         if total == size * 3:
+            if left_total:
+                continue
             cards = []
             for value in chain:
                 cards.extend([RANKS[value - 3]] * 3)
             return Move(canonical(cards), "airplane", chain[-1], size)
         if total == size * 4:
-            remainder = Counter(counts)
-            for value in chain:
-                remainder[RANKS[value - 3]] -= 3
-            if all(count >= 0 for count in remainder.values()):
+            if left_total == size:
                 return Move(canonical(counts.elements()), "airplane_single", chain[-1], size)
-        if total == size * 5:
-            remainder = Counter(counts)
-            for value in chain:
-                remainder[RANKS[value - 3]] -= 3
-            remaining_counts = [count for count in remainder.values() if count]
-            if all(count in (0, 2) for count in remainder.values()) and len(remaining_counts) == size:
-                return Move(canonical(counts.elements()), "airplane_pair", chain[-1], size)
+        elif left_total == size * 2 and len(leftover) == size and all(count == 2 for count in leftover.values()):
+            return Move(canonical(counts.elements()), "airplane_pair", chain[-1], size)
     return None
 
 
@@ -262,12 +276,12 @@ def generate_moves(hand: Iterable[str], target: Optional[Move] = None, cap: int 
                     remainder[rank] -= 3
                 single_ranks = [rank for rank in RANKS if remainder[rank] > 0]
                 for index, wings in enumerate(combinations(single_ranks, size)):
-                    if index >= 35:
+                    if index >= MAX_AIRPLANE_SINGLE_WINGS:
                         break
                     add(base + list(wings))
                 pair_ranks = [rank for rank in RANKS if remainder[rank] >= 2]
                 for index, wings in enumerate(combinations(pair_ranks, size)):
-                    if index >= 20:
+                    if index >= MAX_AIRPLANE_PAIR_WINGS:
                         break
                     add(base + [rank for wing in wings for rank in (wing, wing)])
 
@@ -279,7 +293,7 @@ def generate_moves(hand: Iterable[str], target: Optional[Move] = None, cap: int 
         remainder[rank] = 0
         expanded = _expanded(remainder)
         for index, wings in enumerate(combinations(expanded, 2)):
-            if index >= 35:
+            if index >= MAX_FOUR_TWO_WINGS:
                 break
             add(base + list(wings))
         pair_ranks = [other for other in RANKS if remainder[other] >= 2]

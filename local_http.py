@@ -44,6 +44,19 @@ def is_local_hostname(name: str) -> bool:
         return False
 
 
+def drain_body(handler, limit: int = 1024 * 1024) -> None:
+    """拒绝请求前把请求体读掉，避免未读数据让连接被 RST、客户端收不到 403 响应。"""
+    try:
+        length = int(handler.headers.get("Content-Length", "0") or 0)
+    except ValueError:
+        return
+    if 0 < length <= limit:
+        try:
+            handler.rfile.read(length)
+        except OSError:
+            pass
+
+
 def rejection(method: str, headers, bind_host: str = "127.0.0.1") -> str | None:
     """校验一次请求；通过返回 None，否则返回应提示给客户端的原因。"""
     host_name = _host_name(headers.get("Host", ""))

@@ -502,8 +502,9 @@ $("llmCommentRefresh").addEventListener("click", async () => {
 
 async function pollStatus() {
   try {
+    // 带上已知序号：监控结果没变时服务端不再重复下发完整识别结果，轮询更轻。
     const [status, comment] = await Promise.all([
-      getJSON("/api/monitor/status"),
+      getJSON(`/api/monitor/status?since=${state.monitorSeq}`),
       getJSON("/api/llm-comment"),
     ]);
     renderMonitor(status);
@@ -511,15 +512,22 @@ async function pollStatus() {
   } catch (error) {
     $("monitorBadge").className = "badge idle";
     $("monitorBadge").textContent = "服务未响应";
+  } finally {
+    schedulePoll();
   }
+}
+
+function schedulePoll() {
+  clearTimeout(state.pollTimer);
+  // 监控运行时 0.8s 一次；停止时放慢到 2.5s，避免空闲页面持续高频轮询。
+  state.pollTimer = setTimeout(pollStatus, state.monitorRunning ? 800 : 2500);
 }
 
 async function startMonitor() {
   $("monitorError").hidden = true;
   try {
     renderMonitor(await postJSON("/api/monitor/start", { config: monitorConfig() }));
-    if (state.pollTimer) return;
-    state.pollTimer = setInterval(pollStatus, 800);
+    schedulePoll();
   } catch (error) {
     $("monitorError").hidden = false;
     $("monitorError").textContent = error.message;
@@ -596,7 +604,6 @@ async function loadSamples() {
 loadWindows().then(pollStatus);
 loadSamples();
 getJSON("/api/llm-comment").then(renderComment).catch(() => {});
-state.pollTimer = setInterval(pollStatus, 800);
 
 /* ---------------- 截图导入校准 ---------------- */
 

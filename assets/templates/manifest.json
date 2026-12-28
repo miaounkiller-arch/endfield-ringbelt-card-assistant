@@ -762,6 +762,18 @@
     "source": "cal4"
   },
   {
+    "file": "digit_1_cal5_left_0.png",
+    "kind": "digit",
+    "label": "1",
+    "source": "cal5"
+  },
+  {
+    "file": "digit_7_cal5_left_1.png",
+    "kind": "digit",
+    "label": "7",
+    "source": "cal5"
+  },
+  {
     "file": "digit_9_cal5_right_0.png",
     "kind": "digit",
     "label": "9",

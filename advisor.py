@@ -126,7 +126,15 @@ def advise(
     counts = counts or {}
     uncertainty_messages = uncertainty_messages or []
     if stage == "bidding":
-        return _bid_advice(hand, landlord)
+        result = _bid_advice(hand, landlord)
+        if uncertain:
+            # 夺权阶段同样遵守「高风险不确定先核对」：手牌没看准时不给确定的夺权结论。
+            conditional = result["recommended"]
+            result["recommended"] = _review_dict("存在影响牌面判断的识别不确定项；先核对，再参考夺权建议。")
+            result["conditional_recommendation"] = conditional
+            result["reasons"].insert(0, "为避免错识别导致误判，当前不直接给出确定操作。")
+            result["risks"] = list(dict.fromkeys(result["risks"] + uncertainty_messages))
+        return result
 
     role = _role_name(landlord)
 
