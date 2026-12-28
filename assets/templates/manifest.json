@@ -1264,5 +1264,359 @@
     "kind": "digit",
     "label": "9",
     "source": "font"
+  },
+  {
+    "file": "joker_BJ_video_024s.png",
+    "kind": "joker",
+    "label": "BJ",
+    "source": "video_024s"
+  },
+  {
+    "file": "joker_SJ_video_024s.png",
+    "kind": "joker",
+    "label": "SJ",
+    "source": "video_024s"
+  },
+  {
+    "file": "rank_2_video_024s.png",
+    "kind": "rank",
+    "label": "2",
+    "source": "video_024s"
+  },
+  {
+    "file": "rank_K_video_024s.png",
+    "kind": "rank",
+    "label": "K",
+    "source": "video_024s"
+  },
+  {
+    "file": "rank_J_video_024s.png",
+    "kind": "rank",
+    "label": "J",
+    "source": "video_024s"
+  },
+  {
+    "file": "rank_10_video_024s.png",
+    "kind": "rank",
+    "label": "10",
+    "source": "video_024s"
+  },
+  {
+    "file": "rank_9_video_024s.png",
+    "kind": "rank",
+    "label": "9",
+    "source": "video_024s"
+  },
+  {
+    "file": "rank_8_video_024s.png",
+    "kind": "rank",
+    "label": "8",
+    "source": "video_024s"
+  },
+  {
+    "file": "rank_8_video_024s.png",
+    "kind": "rank",
+    "label": "8",
+    "source": "video_024s"
+  },
+  {
+    "file": "rank_7_video_024s.png",
+    "kind": "rank",
+    "label": "7",
+    "source": "video_024s"
+  },
+  {
+    "file": "rank_6_video_024s.png",
+    "kind": "rank",
+    "label": "6",
+    "source": "video_024s"
+  },
+  {
+    "file": "rank_5_video_024s.png",
+    "kind": "rank",
+    "label": "5",
+    "source": "video_024s"
+  },
+  {
+    "file": "rank_5_video_024s.png",
+    "kind": "rank",
+    "label": "5",
+    "source": "video_024s"
+  },
+  {
+    "file": "rank_4_video_024s.png",
+    "kind": "rank",
+    "label": "4",
+    "source": "video_024s"
+  },
+  {
+    "file": "rank_3_video_024s.png",
+    "kind": "rank",
+    "label": "3",
+    "source": "video_024s"
+  },
+  {
+    "file": "joker_SJ_video_056s.png",
+    "kind": "joker",
+    "label": "SJ",
+    "source": "video_056s"
+  },
+  {
+    "file": "rank_2_video_056s.png",
+    "kind": "rank",
+    "label": "2",
+    "source": "video_056s"
+  },
+  {
+    "file": "rank_A_video_056s.png",
+    "kind": "rank",
+    "label": "A",
+    "source": "video_056s"
+  },
+  {
+    "file": "rank_K_video_056s.png",
+    "kind": "rank",
+    "label": "K",
+    "source": "video_056s"
+  },
+  {
+    "file": "rank_Q_video_056s.png",
+    "kind": "rank",
+    "label": "Q",
+    "source": "video_056s"
+  },
+  {
+    "file": "rank_10_video_056s.png",
+    "kind": "rank",
+    "label": "10",
+    "source": "video_056s"
+  },
+  {
+    "file": "rank_9_video_056s.png",
+    "kind": "rank",
+    "label": "9",
+    "source": "video_056s"
+  },
+  {
+    "file": "rank_7_video_056s.png",
+    "kind": "rank",
+    "label": "7",
+    "source": "video_056s"
+  },
+  {
+    "file": "rank_5_video_056s.png",
+    "kind": "rank",
+    "label": "5",
+    "source": "video_056s"
+  },
+  {
+    "file": "rank_4_video_056s.png",
+    "kind": "rank",
+    "label": "4",
+    "source": "video_056s"
+  },
+  {
+    "file": "rank_3_video_056s.png",
+    "kind": "rank",
+    "label": "3",
+    "source": "video_056s"
+  },
+  {
+    "file": "top_rank_Q_video_056s.png",
+    "kind": "top_rank",
+    "label": "Q",
+    "source": "video_056s"
+  },
+  {
+    "file": "top_rank_A_video_056s.png",
+    "kind": "top_rank",
+    "label": "A",
+    "source": "video_056s"
+  },
+  {
+    "file": "top_rank_Q_video_056s.png",
+    "kind": "top_rank",
+    "label": "Q",
+    "source": "video_056s"
+  },
+  {
+    "file": "digit_2_video_056s.png",
+    "kind": "digit",
+    "label": "2",
+    "source": "video_056s"
+  },
+  {
+    "file": "digit_0_video_056s.png",
+    "kind": "digit",
+    "label": "0",
+    "source": "video_056s"
+  },
+  {
+    "file": "joker_BJ_video_070s.png",
+    "kind": "joker",
+    "label": "BJ",
+    "source": "video_070s"
+  },
+  {
+    "file": "joker_SJ_video_070s.png",
+    "kind": "joker",
+    "label": "SJ",
+    "source": "video_070s"
+  },
+  {
+    "file": "rank_2_video_070s.png",
+    "kind": "rank",
+    "label": "2",
+    "source": "video_070s"
+  },
+  {
+    "file": "rank_A_video_070s.png",
+    "kind": "rank",
+    "label": "A",
+    "source": "video_070s"
+  },
+  {
+    "file": "rank_K_video_070s.png",
+    "kind": "rank",
+    "label": "K",
+    "source": "video_070s"
+  },
+  {
+    "file": "rank_10_video_070s.png",
+    "kind": "rank",
+    "label": "10",
+    "source": "video_070s"
+  },
+  {
+    "file": "rank_9_video_070s.png",
+    "kind": "rank",
+    "label": "9",
+    "source": "video_070s"
+  },
+  {
+    "file": "table_rank_8_video_070s.png",
+    "kind": "table_rank",
+    "label": "8",
+    "source": "video_070s"
+  },
+  {
+    "file": "table_rank_7_video_070s.png",
+    "kind": "table_rank",
+    "label": "7",
+    "source": "video_070s"
+  },
+  {
+    "file": "table_rank_6_video_070s.png",
+    "kind": "table_rank",
+    "label": "6",
+    "source": "video_070s"
+  },
+  {
+    "file": "table_rank_5_video_070s.png",
+    "kind": "table_rank",
+    "label": "5",
+    "source": "video_070s"
+  },
+  {
+    "file": "table_rank_4_video_070s.png",
+    "kind": "table_rank",
+    "label": "4",
+    "source": "video_070s"
+  },
+  {
+    "file": "table_rank_3_video_070s.png",
+    "kind": "table_rank",
+    "label": "3",
+    "source": "video_070s"
+  },
+  {
+    "file": "table_rank_A_video_112s.png",
+    "kind": "table_rank",
+    "label": "A",
+    "source": "video_112s"
+  },
+  {
+    "file": "table_rank_K_video_112s.png",
+    "kind": "table_rank",
+    "label": "K",
+    "source": "video_112s"
+  },
+  {
+    "file": "table_rank_Q_video_112s.png",
+    "kind": "table_rank",
+    "label": "Q",
+    "source": "video_112s"
+  },
+  {
+    "file": "table_rank_J_video_112s.png",
+    "kind": "table_rank",
+    "label": "J",
+    "source": "video_112s"
+  },
+  {
+    "file": "table_rank_10_video_112s.png",
+    "kind": "table_rank",
+    "label": "10",
+    "source": "video_112s"
+  },
+  {
+    "file": "table_rank_9_video_112s.png",
+    "kind": "table_rank",
+    "label": "9",
+    "source": "video_112s"
+  },
+  {
+    "file": "joker_BJ_video_152s.png",
+    "kind": "joker",
+    "label": "BJ",
+    "source": "video_152s"
+  },
+  {
+    "file": "rank_A_video_152s.png",
+    "kind": "rank",
+    "label": "A",
+    "source": "video_152s"
+  },
+  {
+    "file": "rank_K_video_152s.png",
+    "kind": "rank",
+    "label": "K",
+    "source": "video_152s"
+  },
+  {
+    "file": "rank_9_video_152s.png",
+    "kind": "rank",
+    "label": "9",
+    "source": "video_152s"
+  },
+  {
+    "file": "digit_0_video_152s.png",
+    "kind": "digit",
+    "label": "0",
+    "source": "video_152s"
+  },
+  {
+    "file": "digit_3_video_152s.png",
+    "kind": "digit",
+    "label": "3",
+    "source": "video_152s"
+  },
+  {
+    "file": "rank_A_video_184s.png",
+    "kind": "rank",
+    "label": "A",
+    "source": "video_184s"
+  },
+  {
+    "file": "digit_5_video_216s.png",
+    "kind": "digit",
+    "label": "5",
+    "source": "video_216s"
+  },
+  {
+    "file": "digit_4_video_232s.png",
+    "kind": "digit",
+    "label": "4",
+    "source": "video_232s"
   }
 ]

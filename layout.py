@@ -28,7 +28,7 @@ LAYOUT = {
     },
     "hand_zoom_crop": [430, 665, 1520, 860],
     "card_settings": {
-        "hand": {"full": 55, "min_step": 20.0, "rank_kind": "rank", "rank_scale": 1.0,
+        "hand": {"full": 90, "min_step": 20.0, "rank_kind": "rank", "rank_scale": 1.0,
                  "rank_top_offset": 8, "card_top_offset": 0, "max": 20, "joker_scale": 1.0,
                  "suit_kind": "suit", "suit_scale": 1.0, "suit_delta": 60},
         "top": {"full": 88, "min_step": 60.0, "rank_kind": "top_rank", "rank_scale": 1.0,

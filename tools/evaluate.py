@@ -4,7 +4,9 @@
   - tests/test_new_calibration.py 的 TRUTH：cal1/cal3/cal4/cal5 的手牌、底牌、剩余牌数、地主；
   - bootstrap_templates.py 的 TABLE_TRUTH / SINGLE_TRUTH：cal1/cal2/cal4/cal5 的出牌区真值；
   - bootstrap_templates.py 的 HAND_TRUTH / COUNTS_TRUTH：cal0 夺权阶段帧的手牌与牌数；
-  - calibration_service.annotation_cases()：用户通过「截图导入校准」标注的画面。
+  - calibration_service.annotation_cases()：用户通过「截图导入校准」标注的画面；
+  - calibration/video_truth.json：从录屏抽取并按秒核实的画面（harvest 参与模板扩充，
+    holdout 仅用于留出评估，检验泛化而非模板拟合）。
 
 指标口径：
   - 逐牌准确率：按保序 LCS 对齐真值/预测序列，命中牌数 / 真值牌数（召回型）；
@@ -99,6 +101,22 @@ def build_truth() -> list[dict]:
             "fields": {"landlord": "unknown"},
             "source": "夺权阶段帧（bootstrap_templates.HAND_TRUTH / COUNTS_TRUTH）",
         })
+
+    # 从录屏抽取的核实画面（仅包含已导出的打码帧）
+    video_truth_path = ROOT / "calibration" / "video_truth.json"
+    if video_truth_path.is_file():
+        for item in json.loads(video_truth_path.read_text(encoding="utf-8")):
+            if not (ROOT / item["path"]).is_file():
+                continue
+            played = {seat: list(labels) for seat, labels in (item.get("played") or {}).items() if labels}
+            cases.append({
+                "name": item["name"], "path": item["path"],
+                "hand": list(item["hand"]), "top": item.get("top"),
+                "played": played, "counts": dict(item["counts"]),
+                "fields": dict(item["fields"]),
+                "source": "录屏抽帧：" + item.get("split", "holdout"),
+                "split": item.get("split", "holdout"),
+            })
 
     # 用户导入校准的画面（calibration/annotations.json）
     for item in annotation_cases():
@@ -273,6 +291,8 @@ def evaluate(recognizer=None, include_perturb: bool = True) -> dict:
         rows.append(row)
 
     overall, totals, by_region, errors = aggregate(rows)
+    holdout_rows = [row for row in rows if row["name"].startswith("video_")]
+    holdout_metrics = aggregate(holdout_rows)[0] if holdout_rows else None
     report = {
         "meta": {
             "images": len(truth), "regions": list(REGIONS),
@@ -282,6 +302,7 @@ def evaluate(recognizer=None, include_perturb: bool = True) -> dict:
                 "bootstrap_templates.py::TABLE_TRUTH / SINGLE_TRUTH（出牌区）",
                 "bootstrap_templates.py::HAND_TRUTH / COUNTS_TRUTH（cal0 夺权帧）",
                 "calibration/annotations.json（用户导入校准）",
+                "calibration/video_truth.json（录屏抽帧核实：harvest / holdout）",
             ],
             "definition": "逐牌=LCS 保序对齐命中/真值；张数=区域预测长度等于真值长度；"
                           "state 完全一致=所有有真值的牌面区域+剩余牌数+地主身份全对",
@@ -289,6 +310,7 @@ def evaluate(recognizer=None, include_perturb: bool = True) -> dict:
                                "看泛化请参考 generalization 扰动基线或留出集。",
         },
         "overall": overall, "totals": totals, "by_region": by_region,
+        "video_holdout": holdout_metrics,
         "images": rows, "errors": errors,
     }
 
@@ -332,6 +354,12 @@ def print_report(report: dict) -> None:
     print(f"剩余牌数准确率     {fmt(o['remaining_count_accuracy'])}  ({t['remaining_counts']} 个值)")
     print(f"地主身份准确率     {fmt(o['field_accuracy'])}  ({t['fields']} 个字段)")
     print(f"state 完全一致率   {fmt(o['state_exact_rate'])}  ({len(report['images'])} 张图)")
+
+    if report.get("video_holdout"):
+        holdout = report["video_holdout"]
+        print(f"录屏留出画面        逐牌 {fmt(holdout['card_accuracy'])}"
+              f"   张数 {fmt(holdout['count_accuracy'])}"
+              f"   state 完全一致 {fmt(holdout['state_exact_rate'])}")
 
     print("\n--- 分区域 ---")
     print(f"{'区域':<16}{'逐牌':>9}{'张数':>9}{'完全一致':>11}{'真值/预测牌数':>16}")

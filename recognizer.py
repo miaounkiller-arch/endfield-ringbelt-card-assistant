@@ -73,14 +73,22 @@ def infer_target_seat(played_cards: dict, passed: dict) -> tuple[str, str, float
     return target, basis, confidence
 
 
+def _white_mask(crop: np.ndarray, threshold: int = 150) -> np.ndarray:
+    """白牌面掩膜：要求 BGR 三通道同时足够亮，排除黄色按钮与灰色提示条。"""
+    if crop.ndim != 3 or crop.size == 0:
+        return np.zeros(crop.shape[:2], dtype=np.uint8)
+    white = (crop[:, :, 0] > threshold) & (crop[:, :, 1] > threshold) & (crop[:, :, 2] > threshold)
+    return white.astype("uint8") * 255
+
+
 def content_bbox(image: np.ndarray) -> tuple[int, int, int, int] | None:
     """兜底：检测深色牌桌内容区边界（抵抗意外黑边/留白）。
 
     新画面 1920x1080 铺满，通常无需裁剪；仅在捕获到带黑边的画面时才会命中。
     """
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-    # 非黑（有内容）的像素投影
-    mask = (gray > 18).astype("uint8")
+    # 非黑（有内容）的像素投影；阈值需高于常见深色黑边（如 BGR 18,24,22 灰度约 22）
+    mask = (gray > 28).astype("uint8")
     rows = mask.mean(axis=1)
     cols = mask.mean(axis=0)
     ys = np.where(rows > 0.15)[0]
@@ -105,7 +113,7 @@ def align_to_reference(image: np.ndarray) -> tuple[np.ndarray, dict]:
         x1, y1, x2, y2 = box
         frac = (x2 - x1) * (y2 - y1) / (width * height)
         # 内容区占比接近 100%（铺满）说明无需裁剪，直接整帧缩放
-        if frac < 0.85:
+        if frac < 0.90:
             info["method"] = "content"
             info["content_bbox"] = box
             info["content_fraction"] = round(frac, 3)
@@ -122,8 +130,9 @@ def white_card_span(image: np.ndarray, roi: tuple[int, int, int, int] = (574, 68
     用角标行的白色列投影，横向闭运算连起黑色角标造成的缺口，得到真实牌面区间。
     """
     x1, y1, x2, y2 = roi
-    gray = cv2.cvtColor(image[y1 + 25:y2, x1:x2], cv2.COLOR_BGR2GRAY)
-    mask = (gray > 150).astype("uint8") * 255
+    crop = image[y1 + 25:y2, x1:x2]
+    # 只认接近纯白的牌面：亮度整体升高时深色牌桌不会误扩张白牌边界
+    mask = _white_mask(crop, 150)
     mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE,
                             cv2.getStructuringElement(cv2.MORPH_RECT, (15, 5)))
     cols = (mask > 0).mean(axis=0) > 0.5
@@ -147,6 +156,15 @@ def no_play_banner(image: np.ndarray) -> bool:
     """检测压在手牌上的「不出 / 无牌可出」提示条。"""
     gray = cv2.cvtColor(image[745:790, 700:1250], cv2.COLOR_BGR2GRAY)
     return float(((gray > 55) & (gray < 150)).mean()) > 0.35
+
+
+def chat_overlay(image: np.ndarray) -> bool:
+    """检测表情 / 快捷聊天面板：大面积浅灰低饱和矩形遮挡牌桌与牌数。"""
+    region = image[460:900, 650:1350].astype(np.int16)
+    if region.size == 0:
+        return False
+    light_gray = (region.min(axis=2) > 185) & (region.max(axis=2) - region.min(axis=2) < 18)
+    return float(light_gray.mean()) > 0.48
 
 
 def own_turn_buttons(image: np.ndarray) -> tuple[bool, str, dict]:
@@ -316,22 +334,49 @@ class ScreenshotRecognizer:
     def _card_bbox(self, image: np.ndarray, roi: tuple[int, int, int, int], threshold: int = 150) -> tuple[int, int, int, int] | None:
         x1, y1, x2, y2 = roi
         crop = image[y1:y2, x1:x2]
-        gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
-        mask = (gray > threshold).astype("uint8") * 255
-        mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5)))
+        white = _white_mask(crop, threshold)
+        mask = cv2.morphologyEx(white, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5)))
         contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         boxes = []
         for contour in contours:
             x, y, w, h = cv2.boundingRect(contour)
             if w < 34 or h < 32 or w * h < 1200:
                 continue
-            fill = float(np.count_nonzero(mask[y:y + h, x:x + w])) / (w * h)
-            if fill < 0.40:
+            # 用原始白牌占比（而非闭运算后的掩膜）判断，黄色按钮/灰色弹窗不会蒙混过关
+            fill = float(np.count_nonzero(white[y:y + h, x:x + w])) / (w * h)
+            if fill < 0.33:
+                continue
+            # 倒计时白圆环外实内空：中心带白占比远低于真实牌面，据此排除
+            center = white[y + h // 4:y + 3 * h // 4, x + w // 4:x + 3 * w // 4]
+            if center.size and float(np.count_nonzero(center)) / center.size < 0.45:
                 continue
             boxes.append((w * h * fill, x + x1, y + y1, w, h, fill))
         if not boxes:
             return None
         _, x, y, w, h, _ = max(boxes)
+        # 鼠标指针等细碎白色元素会紧贴牌面撑宽外接框；按列白占比保留最长的连续牌面段
+        band = white[max(0, y - y1 + 8):min(white.shape[0], y - y1 + h - 8), max(0, x - x1):x - x1 + w]
+        if band.size:
+            cols = ((band > 0).mean(axis=0) > 0.25).astype("uint8").reshape(1, -1)
+            # 牌与牌之间可能有 10~20px 的间隙/深色角标，先横向闭运算连成同一手牌
+            cols = cv2.morphologyEx(cols, cv2.MORPH_CLOSE,
+                                    cv2.getStructuringElement(cv2.MORPH_RECT, (21, 1)))[0]
+            runs = []
+            start = None
+            for index, value in enumerate(cols):
+                if value and start is None:
+                    start = index
+                if not value and start is not None:
+                    runs.append((start, index))
+                    start = None
+            if start is not None:
+                runs.append((start, len(cols)))
+            main = max(runs, key=lambda run: run[1] - run[0]) if runs else None
+            if main and main[1] - main[0] >= 34:
+                nx = x + main[0]
+                nw = main[1] - main[0]
+                if nw < w:
+                    x, w = nx, nw
         return x, y, w, h
 
     def _is_red(self, image: np.ndarray, left: int, top: int, width: int, height: int, threshold: int = 4) -> bool:
@@ -617,9 +662,14 @@ class ScreenshotRecognizer:
         if float(np.mean(overlay_green)) > 0.15:
             uncertain("overlay", "检测到牌型表/帮助浮层遮挡画面，牌局信息可能不完整；本轮建议仅作保守参考，请关闭浮层后重新分析。", "high")
 
+        chat_panel = chat_overlay(normalized)
+        if chat_panel:
+            uncertain("chat_overlay", "检测到表情/快捷聊天面板遮挡牌桌，本帧手牌与牌数不可靠；请关闭面板后重新分析。", "high")
+
         counts = {
-            seat: self._cached(f"count_{seat}", self._region_key(normalized, COUNT_ROIS[seat]),
-                               lambda seat=seat: self._recognize_count(normalized, seat))
+            seat: ({"value": None, "confidence": 0.0, "digits": []} if chat_panel else
+                   self._cached(f"count_{seat}", self._region_key(normalized, COUNT_ROIS[seat]),
+                                lambda seat=seat: self._recognize_count(normalized, seat)))
             for seat in ("left", "right", "self")
         }
         count_values = {seat: result["value"] for seat, result in counts.items()}
@@ -634,12 +684,24 @@ class ScreenshotRecognizer:
         obscured = (no_play_banner(normalized) and hand_span is not None
                     and (hand_span[1] - hand_span[0]) < 300
                     and float(np.mean(overlay_green)) <= 0.15)
+        if hand_span and not hand_bbox:
+            # 残局仅剩 1~3 张牌时可能被「不出」提示条连成低白占比的大块，
+            # 改用白牌行的真实左右边界反推高度。
+            x1, x2 = hand_span
+            crop = normalized[HAND_ROI[1]:HAND_ROI[3], x1:x2]
+            white = _white_mask(crop, 150)
+            rows = np.where((white > 0).mean(axis=1) > 0.25)[0]
+            if len(rows):
+                hand_bbox = (x1, HAND_ROI[1] + int(rows[0]),
+                             x2 - x1, int(rows[-1]) - int(rows[0]) + 1)
         if hand_bbox and hand_span:
             # 用白色牌面的真实左右边界替代可能被提示条撑宽的轮廓框。
             hand_bbox = (hand_span[0], hand_bbox[1], hand_span[1] - hand_span[0], hand_bbox[3])
         if obscured:
             uncertain("hand_obscured", "检测到手牌被『不出』提示条遮挡，已按剩余牌数与可见角标重新定位；请核对识别框。", "medium")
-        if hand_bbox:
+        if chat_panel:
+            hand = {"cards": [], "detail": [], "confidence": 0.0}
+        elif hand_bbox:
             hand = self._cached(
                 "hand", self._region_key(normalized, HAND_ROI),
                 lambda: self._recognize_grid(normalized, hand_bbox, "hand", count_values["self"]))
@@ -672,12 +734,22 @@ class ScreenshotRecognizer:
             top = {"cards": [], "detail": [], "confidence": 0.0}
             uncertain("top", "顶部三张底牌既未识别为明牌，也未明确识别为背面。", "low")
 
+        landlord, landlord_scores = self._recognize_landlord(normalized)
+        stage, own_turn, stage_confidence = self._recognize_stage(normalized, top_hidden=top_hidden, landlord=landlord)
+        turn_basis, turn_scores = (
+            ("夺权阶段按手牌强度判定是否夺权。", {}) if stage == "bidding"
+            else own_turn_buttons(normalized)[1:])
+        if stage != "bidding" and landlord == "unknown":
+            uncertain("landlord", "未识别到绿色地主图标，请选择地主身份。")
+
         played = {}
         pass_scores = {}
         # 出牌统一显示在中央圆桌（对手出偏右上、自己出偏左下）。
         # 只识别一次「最近一手牌」，作为需要压过的上一手；按位置归到对应 seat。
-        played_bbox = self._card_bbox(normalized, PLAY_ROIS["left"], 145) \
-            or self._card_bbox(normalized, PLAY_ROIS["self"], 145)
+        # 夺权阶段中央是「抢夺上位 / 放弃」按钮，尚未有出牌，直接跳过以防按钮被当作牌面。
+        played_bbox = (None if chat_panel or stage == "bidding" else
+                       self._card_bbox(normalized, PLAY_ROIS["left"], 145)
+                       or self._card_bbox(normalized, PLAY_ROIS["self"], 145))
         if played_bbox and played_bbox[2] < 48:
             played_bbox = None
         owner = None
@@ -703,14 +775,6 @@ class ScreenshotRecognizer:
             pass_scores[seat] = self._recognize_pass(normalized, seat) if not played[seat]["cards"] else -1.0
             played[seat]["passed"] = pass_scores[seat] > 0.40
             played[seat]["pass_confidence"] = round(pass_scores[seat], 3)
-
-        landlord, landlord_scores = self._recognize_landlord(normalized)
-        stage, own_turn, stage_confidence = self._recognize_stage(normalized, top_hidden=top_hidden, landlord=landlord)
-        turn_basis, turn_scores = (
-            ("夺权阶段按手牌强度判定是否夺权。", {}) if stage == "bidding"
-            else own_turn_buttons(normalized)[1:])
-        if stage != "bidding" and landlord == "unknown":
-            uncertain("landlord", "未识别到绿色地主图标，请选择地主身份。")
 
         played_cards = {seat: played[seat]["cards"] for seat in played}
         passed_map = {seat: played[seat]["passed"] for seat in played}

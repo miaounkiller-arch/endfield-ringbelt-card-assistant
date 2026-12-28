@@ -71,7 +71,8 @@ def harvest_hand(manifest, image, labels, source, bbox=None):
         x1, y1, x2, y2 = hand_bbox(image)
     w = x2 - x1
     count = len(labels)
-    step = 0 if count == 1 else (w - 55) / (count - 1)
+    # 最后一张是完整牌宽约 90px（其余为层叠露出 55px），据此推算等间距 step
+    step = 0 if count == 1 else (w - 90) / (count - 1)
     for index, label in enumerate(labels):
         left = round(x1 + index * step)
         if label in ("SJ", "BJ"):
