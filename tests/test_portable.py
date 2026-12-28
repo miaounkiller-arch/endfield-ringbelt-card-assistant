@@ -272,6 +272,14 @@ class LauncherCliTests(unittest.TestCase):
         for name in ("numpy", "opencv-python-headless", "Pillow"):
             self.assertIn(name, req)
         self.assertTrue((ROOT / "使用说明.md").is_file())
+        self.assertTrue((ROOT / "README.md").is_file())
+
+    def test_mit_license(self):
+        license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
+        self.assertTrue(license_text.startswith("MIT License"))
+        self.assertIn("Permission is hereby granted", license_text)
+        self.assertIn("MIT", (ROOT / "README.md").read_text(encoding="utf-8"))
+        self.assertIn("LICENSE", (ROOT / "THIRD_PARTY_NOTICES.txt").read_text(encoding="utf-8"))
 
 
 class UnicodePathIoTests(unittest.TestCase):

@@ -121,7 +121,7 @@ class RuntimePackagingRulesTests(unittest.TestCase):
             self.assertIn(f"{pp.ONECLICK_DIR}/install.bat", oneclick_relative)
 
     def test_convenience_and_license_files_are_required(self):
-        for name in ("快速开始.txt", "一键自检.bat", "THIRD_PARTY_NOTICES.txt",
+        for name in ("快速开始.txt", "一键自检.bat", "THIRD_PARTY_NOTICES.txt", "LICENSE",
                      "licenses/Python-LICENSE.txt", "licenses/OpenCV-LICENSE.txt"):
             self.assertIn(name, pp.REQUIRED_FILES)
         if not (ROOT / pp.ONECLICK_DIR).is_dir():

@@ -25,3 +25,4 @@
 - 切换游戏使用说明.md：切换 / 新建游戏布局
 - 版本与校验.txt：版本与内置依赖信息
 - THIRD_PARTY_NOTICES.txt：第三方组件许可
+- LICENSE：MIT 开源许可

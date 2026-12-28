@@ -42,6 +42,7 @@ BASE_REQUIRED_FILES = [
     "一键自检.bat",
     "打开程序目录.bat",
     "THIRD_PARTY_NOTICES.txt",
+    "LICENSE",
     "可选AI说明.txt",
     "licenses/Python-LICENSE.txt",
     "licenses/NumPy-LICENSE.txt",
