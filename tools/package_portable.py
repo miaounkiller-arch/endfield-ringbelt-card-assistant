@@ -35,7 +35,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_TOP_NAME = "明日方舟终末地环带斗牌辅助工具"
-PACKAGE_VERSION = "1.1.1"
+PACKAGE_VERSION = "1.2.0"
 ONECLICK_DIR = "可选AI"
 BASE_REQUIRED_FILES = [
     "快速开始.txt",
