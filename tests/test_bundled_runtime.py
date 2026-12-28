@@ -124,6 +124,8 @@ class RuntimePackagingRulesTests(unittest.TestCase):
         for name in ("快速开始.txt", "一键自检.bat", "THIRD_PARTY_NOTICES.txt",
                      "licenses/Python-LICENSE.txt", "licenses/OpenCV-LICENSE.txt"):
             self.assertIn(name, pp.REQUIRED_FILES)
+        if not (ROOT / pp.ONECLICK_DIR).is_dir():
+            self.skipTest("基础包不含可选AI/（oneclick 专属脚本）")
         for name in pp.ONECLICK_REQUIRED_FILES:
             self.assertTrue((ROOT / name).is_file(), name)
 
