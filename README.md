@@ -2,7 +2,7 @@
 
 > 本地运行的《明日方舟：终末地》环带斗牌（斗地主玩法）辅助工具：识别手牌、底牌、对手出牌与三家剩余牌数；夺权阶段判断是否夺权，只在轮到你出牌时给出建议，无牌可出直接跳过，所有出牌记入独立记牌器。全识别在本机完成，不联网、不自动操作游戏。
 >
-> **快速开始**：Release 提供**基础包**与**一键包**。Windows 完整解压后双击 `start.bat` 即可（**已内置 Python，免安装、免联网装依赖**）；一键包额外提供 Ollama 与短点评模型的一键配置脚本。macOS / Linux 执行 `sh start.sh`（检测不到 Python 3 时会自动下载便携运行时）。
+> **快速开始**：Release 只提供**一个便携包**，内置 Python 与运行依赖，并附带 `可选AI/` 一键配置脚本（Ollama 与模型按需联网下载）。Windows 完整解压后双击 `start.bat` 即可（免安装、免联网装依赖）；macOS / Linux 执行 `sh start.sh`（检测不到 Python 3 时会自动下载便携运行时）。
 >
 > 便携 zip 可在 [Releases](../../releases) 下载；完整图文说明见下方（与 `使用说明.md` 同步）。
 
@@ -66,7 +66,7 @@
 - 短点评：`ollama pull qwen2.5:3b-instruct`（约 1.8 GB）
 - 视觉辅助（视频校准）：`ollama pull qwen2.5vl:7b`（约 6 GB）
 
-默认地址 `http://127.0.0.1:11434`，可用环境变量 `OLLAMA_URL` 或 `OLLAMA_HOST` 指定其它地址。一键包用户可直接双击 `可选AI/一键安装Ollama与短点评模型.bat`。详见 [可选AI说明.txt](可选AI说明.txt)。
+默认地址 `http://127.0.0.1:11434`，可用环境变量 `OLLAMA_URL` 或 `OLLAMA_HOST` 指定其它地址。需要时可直接双击 `可选AI/一键安装Ollama与短点评模型.bat`。详见 [可选AI说明.txt](可选AI说明.txt)。
 
 ## 4. 拷贝到另一台设备
 
@@ -105,6 +105,6 @@
 ├── images/                     说明配图
 ├── THIRD_PARTY_NOTICES.txt / licenses/  第三方组件许可
 ├── LICENSE                     MIT 开源许可
-├── 可选AI/                     一键包专属：Ollama 与短点评模型一键配置脚本
+├── 可选AI/                     Ollama 与短点评模型一键配置脚本
 └── runtime/                    内置 Windows Python 运行环境（便携包自带）
 ```

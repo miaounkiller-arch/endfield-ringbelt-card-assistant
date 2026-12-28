@@ -23,7 +23,7 @@
    许可：Historical Permission Notice and Disclaimer（HPND）
    文件：licenses/Pillow-LICENSE.txt
 
-可选 AI 组件不在基础包内：
+可选 AI 组件不随便携包分发：
 - Ollama：https://ollama.com/ ，由用户选择后单独下载安装。
 - qwen2.5:3b-instruct：用户选择后通过 Ollama 单独拉取，不随便携包分发。
 

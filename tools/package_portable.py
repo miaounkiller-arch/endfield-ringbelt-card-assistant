@@ -1,9 +1,8 @@
 """把明日方舟终末地环带斗牌辅助工具打成可直接分发的便携 zip（仅标准库）。
 
-提供两种发行版：
-    base      基础包：内置 Windows Python 运行时与全部运行依赖；不含 Ollama 安装脚本，离线可运行。
-    oneclick  一键包：在基础包上增加“可选AI”脚本，用户双击后联网下载安装 Ollama 并拉取短点评模型。
-              zip 本身不打包约 2.1 GB 的 Ollama 安装器或约 1.8 GB 的模型，因此仍保持轻量。
+只提供一个便携包：内置 Windows Python 运行环境与全部运行依赖，并附带「可选AI/」
+一键配置脚本（Ollama 与模型按需联网下载，不随 zip 分发，因此 zip 仍约 81 MB）。
+Windows 解压后双击 start.bat 即可，无需安装 Python、无需联网装依赖。
 
 自动排除：.venv*、__pycache__、*.pyc、隐藏文件/目录、根目录下以下划线开头的临时文件/目录、
 .DS_Store / Thumbs.db 等；runtime/ 内部包自带的下划线目录（如 numpy/_core）会保留。
@@ -12,10 +11,9 @@ runtime/ 是构建产物（.gitignore 已忽略），打包前需先执行：
     python tools/build_runtime.py
 
 用法：
-    python tools/package_portable.py                         # 同时生成基础包和一键包
-    python tools/package_portable.py --edition base           # 只生成基础包
-    python tools/package_portable.py --edition oneclick       # 只生成一键包
-    python tools/package_portable.py --edition base --out D:/分发/base.zip
+    python tools/package_portable.py
+    python tools/package_portable.py --out D:/分发/便携包.zip
+    python tools/package_portable.py --name 明日方舟终末地环带斗牌辅助工具
     python tools/package_portable.py --no-runtime             # 不含 runtime 的源码包
 
 退出码：0 成功；1 缺关键文件 / 缺少 runtime / 打包后校验失败。
@@ -37,20 +35,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_TOP_NAME = "明日方舟终末地环带斗牌辅助工具"
 PACKAGE_VERSION = "1.3.0"
 ONECLICK_DIR = "可选AI"
-BASE_REQUIRED_FILES = [
-    "快速开始.txt",
-    "一键自检.bat",
-    "打开程序目录.bat",
-    "THIRD_PARTY_NOTICES.txt",
-    "LICENSE",
-    "可选AI说明.txt",
-    "licenses/Python-LICENSE.txt",
-    "licenses/NumPy-LICENSE.txt",
-    "licenses/OpenCV-LICENSE.txt",
-    "licenses/OpenCV-LICENSE-3RD-PARTY.txt",
-    "licenses/Pillow-LICENSE.txt",
-]
-ONECLICK_REQUIRED_FILES = [
+OPTIONAL_AI_REQUIRED_FILES = [
     f"{ONECLICK_DIR}/一键安装Ollama与短点评模型.bat",
     f"{ONECLICK_DIR}/仅安装短点评模型.bat",
     f"{ONECLICK_DIR}/使用说明.txt",
@@ -84,7 +69,18 @@ REQUIRED_FILES = [
     "视频校准工具/导入模板.py",
     "assets/templates/manifest.json",
     "calibration/cal1_120s.jpg",
-] + BASE_REQUIRED_FILES
+    "快速开始.txt",
+    "一键自检.bat",
+    "打开程序目录.bat",
+    "THIRD_PARTY_NOTICES.txt",
+    "LICENSE",
+    "可选AI说明.txt",
+    "licenses/Python-LICENSE.txt",
+    "licenses/NumPy-LICENSE.txt",
+    "licenses/OpenCV-LICENSE.txt",
+    "licenses/OpenCV-LICENSE-3RD-PARTY.txt",
+    "licenses/Pillow-LICENSE.txt",
+] + OPTIONAL_AI_REQUIRED_FILES
 
 # 内置 Windows 运行时必须存在的文件（相对 runtime/；与 tools/build_runtime.py 保持一致）
 RUNTIME_REQUIRED_FILES = [
@@ -118,20 +114,13 @@ def _excluded_file(name: str) -> bool:
     return False
 
 
-def collect(root: Path = ROOT, edition: str = "base") -> tuple[list[Path], list[Path]]:
-    """收集要打包的文件与空目录（相对 root 下的绝对路径列表）。
-
-    base 版排除“可选AI/”脚本目录；oneclick 版保留。
-    """
-    if edition not in {"base", "oneclick"}:
-        raise ValueError(f"未知发行版：{edition}")
+def collect(root: Path = ROOT) -> tuple[list[Path], list[Path]]:
+    """收集要打包的文件与空目录（相对 root 下的绝对路径列表）。"""
     files: list[Path] = []
     empty_dirs: list[Path] = []
     for current, dirnames, filenames in os.walk(root):
         current_path = Path(current)
         rel = current_path.relative_to(root)
-        if edition == "base" and rel == Path("."):
-            dirnames[:] = [name for name in dirnames if name != ONECLICK_DIR]
         dirnames[:] = sorted(
             name for name in dirnames
             if not _excluded_dir(name, top_level=(rel == Path(".")))
@@ -167,9 +156,8 @@ def _git_commit(root: Path) -> str:
     return "unknown"
 
 
-def version_text(edition: str, root: Path = ROOT) -> str:
+def version_text(root: Path = ROOT) -> str:
     """生成随包版本说明；zip 自身哈希由同名 .sha256 文件提供，避免自引用。"""
-    label = {"base": "基础包", "oneclick": "一键包"}[edition]
     marker = root / "runtime" / "EMBEDDED.txt"
     runtime_lines = []
     if marker.is_file():
@@ -178,9 +166,8 @@ def version_text(edition: str, root: Path = ROOT) -> str:
             if line.startswith(("Python:", "Built:", "Packages:"))
         ]
     lines = [
-        f"明日方舟终末地环带斗牌辅助工具 · {label}",
+        f"明日方舟终末地环带斗牌辅助工具 · 便携包",
         f"Package version: {PACKAGE_VERSION}",
-        f"Edition: {edition}",
         f"Build date: {date.today():%Y-%m-%d}",
         f"Git commit: {_git_commit(root)}",
         "",
@@ -188,8 +175,8 @@ def version_text(edition: str, root: Path = ROOT) -> str:
         *(runtime_lines or ["  runtime/EMBEDDED.txt not found"]),
         "",
         "Notes:",
-        "  - Base package works offline on 64-bit Windows 10/11 without system Python.",
-        "  - One-click package adds optional AI scripts; Ollama/model are downloaded on demand.",
+        "  - Works offline on 64-bit Windows 10/11 without system Python.",
+        "  - Includes optional AI scripts; Ollama/model are downloaded on demand.",
         "  - The zip SHA-256 is provided in the matching .sha256 file next to the download.",
     ]
     return "\n".join(lines) + "\n"
@@ -205,17 +192,15 @@ def _write_executable_entry(zf: zipfile.ZipFile, file: Path, arcname: str) -> No
 
 
 def build(out_path: Path, top_name: str = DEFAULT_TOP_NAME, root: Path = ROOT,
-          include_runtime: bool = True, edition: str = "base") -> dict:
+          include_runtime: bool = True) -> dict:
     """生成 zip 并做内容校验，返回统计信息。"""
     out_path = Path(out_path).resolve()
     top_name = top_name.strip().strip("/\\") or DEFAULT_TOP_NAME
     root = Path(root).resolve()
-    files, empty_dirs = collect(root, edition=edition)
+    files, empty_dirs = collect(root)
 
     relative = {file.relative_to(root).as_posix() for file in files}
     required = list(REQUIRED_FILES)
-    if edition == "oneclick":
-        required += ONECLICK_REQUIRED_FILES
     if include_runtime:
         required += [f"runtime/{name}" for name in RUNTIME_REQUIRED_FILES]
     missing = [name for name in required if name not in relative]
@@ -238,7 +223,7 @@ def build(out_path: Path, top_name: str = DEFAULT_TOP_NAME, root: Path = ROOT,
                 info = zipfile.ZipInfo(f"{top_name}/{rel_dir.as_posix().rstrip('/')}/")
                 info.external_attr = 0o40755 << 16
                 zf.writestr(info, b"")
-            zf.writestr(f"{top_name}/版本与校验.txt", version_text(edition, root))
+            zf.writestr(f"{top_name}/版本与校验.txt", version_text(root))
             for file in files:
                 rel = file.relative_to(root).as_posix()
                 arcname = f"{top_name}/{rel}"
@@ -253,14 +238,13 @@ def build(out_path: Path, top_name: str = DEFAULT_TOP_NAME, root: Path = ROOT,
         if partial.exists():
             partial.unlink()
 
-    stats = verify(out_path, top_name, require_runtime=include_runtime, edition=edition)
+    stats = verify(out_path, top_name, require_runtime=include_runtime)
     stats.update({
         "path": str(out_path),
         "size_mb": round(out_path.stat().st_size / 1024 / 1024, 2),
         "source_files": len(files),
         "empty_dirs": [rel.as_posix() for rel in empty_dirs],
         "runtime_included": include_runtime,
-        "edition": edition,
         "top_name": top_name,
         "sha256": sha256_file(out_path),
     })
@@ -268,10 +252,8 @@ def build(out_path: Path, top_name: str = DEFAULT_TOP_NAME, root: Path = ROOT,
 
 
 def verify(zip_path: Path, top_name: str = DEFAULT_TOP_NAME,
-           require_runtime: bool = True, edition: str = "base") -> dict:
-    """校验 zip 完整性、发行版内容、runtime、模板与缓存残留。"""
-    if edition not in {"base", "oneclick"}:
-        raise ValueError(f"未知发行版：{edition}")
+           require_runtime: bool = True) -> dict:
+    """校验 zip 完整性、关键文件、runtime、模板与缓存残留。"""
     with zipfile.ZipFile(zip_path) as zf:
         bad = zf.testzip()
         if bad is not None:
@@ -280,8 +262,6 @@ def verify(zip_path: Path, top_name: str = DEFAULT_TOP_NAME,
         name_set = set(names)
 
         required = list(REQUIRED_FILES) + GENERATED_REQUIRED_FILES
-        if edition == "oneclick":
-            required += ONECLICK_REQUIRED_FILES
         if require_runtime:
             required += [f"runtime/{name}" for name in RUNTIME_REQUIRED_FILES]
         missing = [name for name in required if f"{top_name}/{name}" not in name_set]
@@ -290,10 +270,8 @@ def verify(zip_path: Path, top_name: str = DEFAULT_TOP_NAME,
 
         oneclick_prefix = f"{top_name}/{ONECLICK_DIR}/"
         has_oneclick = any(name.startswith(oneclick_prefix) for name in names)
-        if edition == "base" and has_oneclick:
-            raise RuntimeError("基础包不应包含可选AI/脚本目录")
-        if edition == "oneclick" and not has_oneclick:
-            raise RuntimeError("一键包缺少可选AI/脚本目录")
+        if not has_oneclick:
+            raise RuntimeError(f"zip 缺少 {ONECLICK_DIR}/ 可选 AI 一键脚本目录")
 
         unwanted = [name for name in names
                     if any(part == "__pycache__" or part.startswith(".venv")
@@ -328,19 +306,12 @@ def verify(zip_path: Path, top_name: str = DEFAULT_TOP_NAME,
             "manifest_ok": True,
             "runtime_ok": bool(require_runtime and runtime_entries),
             "runtime_entries": runtime_entries,
-            "edition": edition,
             "oneclick_scripts": has_oneclick,
         }
 
 
-def _default_top_name(edition: str) -> str:
-    suffix = {"base": "基础包", "oneclick": "一键包"}[edition]
-    return f"{DEFAULT_TOP_NAME}-{suffix}"
-
-
 def _print_stats(stats: dict) -> None:
-    edition_label = {"base": "基础包", "oneclick": "一键包"}[stats["edition"]]
-    print(f"{edition_label}打包完成：")
+    print("便携包打包完成：")
     print(f"  输出文件：{stats['path']}（{stats['size_mb']} MB）")
     print(f"  顶层目录：{stats['top_name']}/")
     print(f"  包含：{stats['file_entries']} 个文件、{stats['templates']} 个模板"
@@ -350,9 +321,8 @@ def _print_stats(stats: dict) -> None:
     print(f"  SHA-256：{stats['sha256']}")
     print("  校验：zip 完整性 OK、关键入口齐全、无 .venv / 缓存残留、模板文件无缺失"
           + ("、内置 runtime 齐全" if stats["runtime_included"] else ""))
-    if stats["edition"] == "oneclick":
-        print("  AI：包含可选AI/一键脚本；Ollama 与模型按需联网下载，不随 zip 分发。")
-    elif stats["runtime_included"]:
+    print("  AI：包含可选AI/一键脚本；Ollama 与模型按需联网下载，不随 zip 分发。")
+    if stats["runtime_included"]:
         print("  目标设备：Windows 解压后直接双击 start.bat 即可（内置 Python，无需安装、无需联网装依赖）。")
     else:
         print("  目标设备：未内置运行环境，需目标设备已有 Python 或联网自动准备环境。")
@@ -360,39 +330,21 @@ def _print_stats(stats: dict) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="把明日方舟终末地环带斗牌辅助工具打成可跨设备分发的便携 zip")
-    parser.add_argument("--edition", choices=("base", "oneclick", "all"), default="all",
-                        help="发行版：base 基础包、oneclick 一键包、all 同时生成（默认 all）")
     parser.add_argument("--out", default=None,
-                        help="输出 zip 路径（仅单发行版可用；默认输出到项目上级目录）")
-    parser.add_argument("--out-dir", default=None,
-                        help="批量输出目录（默认项目上级目录）")
-    parser.add_argument("--name", default=None,
-                        help="zip 内顶层文件夹名（仅单发行版可用；默认按发行版命名）")
+                        help="输出 zip 路径（默认：项目上级目录/明日方舟终末地环带斗牌辅助工具-便携包-YYYYMMDD.zip）")
+    parser.add_argument("--name", default=DEFAULT_TOP_NAME,
+                        help=f"zip 内顶层文件夹名（默认 {DEFAULT_TOP_NAME}）")
     parser.add_argument("--no-runtime", action="store_true",
                         help="不打包内置 Windows 运行环境 runtime/（仅源码包；目标设备需有 Python 或联网自动下载）")
     args = parser.parse_args(argv)
-    include_runtime = not args.no_runtime
-
-    if args.edition == "all" and (args.out or args.name):
-        parser.error("--edition all 不能同时使用 --out 或 --name；请改用 --out-dir 或指定单一发行版")
-    if args.edition != "all" and args.out_dir:
-        parser.error("--out-dir 仅用于 --edition all")
-
-    out_dir = Path(args.out_dir).resolve() if args.out_dir else ROOT.parent
-    editions = ["base", "oneclick"] if args.edition == "all" else [args.edition]
-    results = []
     try:
-        for edition in editions:
-            top_name = args.name or _default_top_name(edition)
-            out = Path(args.out).resolve() if args.out else (
-                out_dir / f"{top_name}-{date.today():%Y%m%d}.zip")
-            stats = build(out, top_name, include_runtime=include_runtime, edition=edition)
-            sidecar = out.with_name(out.name + ".sha256")
-            sidecar.write_text(f"{stats['sha256']}  {out.name}\n", encoding="utf-8")
-            stats["sha256_file"] = str(sidecar)
-            results.append(stats)
-            _print_stats(stats)
-            print()
+        out = Path(args.out).resolve() if args.out else (
+            ROOT.parent / f"{args.name.strip('/\\')}-便携包-{date.today():%Y%m%d}.zip")
+        stats = build(out, args.name, include_runtime=not args.no_runtime)
+        sidecar = out.with_name(out.name + ".sha256")
+        sidecar.write_text(f"{stats['sha256']}  {out.name}\n", encoding="utf-8")
+        stats["sha256_file"] = str(sidecar)
+        _print_stats(stats)
     except Exception as error:
         print(f"[打包失败] {error}")
         return 1

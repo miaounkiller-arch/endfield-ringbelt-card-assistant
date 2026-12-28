@@ -11,7 +11,7 @@
 
 注意
 - 首次配置必须联网；模型拉取后可离线使用。
-- 一键包 zip 本身不包含 Ollama 安装器和模型，因此仍保持约 81 MB。
+- 便携包 zip 本身不包含 Ollama 安装器和模型，因此仍保持约 81 MB。
 - 如果下载慢，可先手动从 https://ollama.com/download 下载 OllamaSetup.exe，
   放到“可选AI/downloads/OllamaSetup.exe”，再运行脚本，脚本会复用本地安装器。
 - 不使用 AI 时无需运行这些脚本，规则功能完全不受影响。
