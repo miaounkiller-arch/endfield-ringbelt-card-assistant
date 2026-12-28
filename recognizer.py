@@ -167,38 +167,72 @@ def chat_overlay(image: np.ndarray) -> bool:
     return float(light_gray.mean()) > 0.48
 
 
-def own_turn_buttons(image: np.ndarray) -> tuple[bool, str, dict]:
-    """识别「轮到我操作」的界面按钮，返回 (是否轮到我, 依据, 特征分数)。
+# 右下角「出牌」按钮区域（1920x1080 布局）：未选牌时为半透明黄绿底，选牌后高亮成金色。
+PLAY_BUTTON_REGION = (1720, 985, 1915, 1040)
+# 左下角「不出」按钮所在横带：跟牌可放弃时亮起（白字 + 手掌图标），领出时只淡显。
+QUIT_BUTTON_REGION = (0, 930, 520, 1075)
+UI_DIR = ROOT / "assets" / "ui"
+_UI_TEMPLATE_CACHE: dict[str, np.ndarray | None] = {}
 
-    实机界面里轮到自己时会出现两类按钮之一：
-    - 右下角金色「出牌」长条（领出）；
-    - 中央深灰圆角「放弃」按钮（跟牌，带上下水平描边与白色文字）。
-    其余时刻只有中央倒计时圆环或桌面出牌，不显示这两个按钮。
+
+def _ui_template(name: str) -> np.ndarray | None:
+    if name not in _UI_TEMPLATE_CACHE:
+        path = UI_DIR / name
+        _UI_TEMPLATE_CACHE[name] = imread(str(path), cv2.IMREAD_GRAYSCALE) if path.is_file() else None
+    return _UI_TEMPLATE_CACHE[name]
+
+
+def play_button_metrics(image: np.ndarray) -> tuple[float, float]:
+    """量测右下角「出牌」按钮的暖黄占比与色相。
+
+    「出牌」按钮偏金黄（色相约 18~32）；夺权阶段的绿色「夺权」按钮色相偏绿（约 45+），
+    两者都为暖色时以色相区分，避免把夺权按钮当成出牌按钮。
     """
-    hsv = cv2.cvtColor(image[930:1040, 1400:1920], cv2.COLOR_BGR2HSV)
-    gold = float(((hsv[:, :, 0] > 18) & (hsv[:, :, 0] < 40)
-                  & (hsv[:, :, 1] > 100) & (hsv[:, :, 2] > 100)).mean())
+    x1, y1, x2, y2 = PLAY_BUTTON_REGION
+    crop = image[y1:y2, x1:x2]
+    if crop.size == 0:
+        return 0.0, 0.0
+    hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV)
+    hue = hsv[:, :, 0].astype(np.int16)
+    mask = (hue >= 15) & (hue <= 45) & (hsv[:, :, 1] > 70) & (hsv[:, :, 2] > 55)
+    fraction = float(mask.mean())
+    if not mask.any():
+        return fraction, 0.0
+    return fraction, float(np.median(hue[mask]))
 
-    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-    # 描边只有 2~3px 高，取带内最亮的一行而不是整带均值，避免被暗背景稀释。
-    top_border = max(float((gray[y, 860:1060] > 60).mean()) for y in range(556, 563))
-    bottom_border = max(float((gray[y, 860:1060] > 60).mean()) for y in range(615, 623))
-    interior = float(gray[565:612, 860:1060].mean())
-    text_white = float((gray[570:605, 900:1020] > 170).mean())
-    pass_button = (top_border > 0.85 and bottom_border > 0.85
-                   and interior < 80 and text_white > 0.05)
 
+def quit_button_score(image: np.ndarray) -> float:
+    """左下角「不出」按钮（亮态）与模板的相似度。"""
+    template = _ui_template("buchu_button.png")
+    if template is None:
+        return 0.0
+    x1, y1, x2, y2 = QUIT_BUTTON_REGION
+    region = cv2.cvtColor(image[y1:y2, x1:x2], cv2.COLOR_BGR2GRAY)
+    if region.shape[0] < template.shape[0] or region.shape[1] < template.shape[1]:
+        return 0.0
+    return float(cv2.matchTemplate(region, template, cv2.TM_CCOEFF_NORMED).max())
+
+
+def own_turn_buttons(image: np.ndarray) -> tuple[bool, str, dict]:
+    """识别「轮到我行动」的可点击按钮，返回 (是否轮到我, 依据, 特征分数)。
+
+    实机界面里轮到自己时会出现两类可点击按钮：
+    - 右下角「出牌」长条：未选牌时是半透明黄绿底，选中牌后高亮成金色；
+    - 左下角「不出」按钮：跟牌可放弃时亮起（白字 + 手掌图标）。
+    画面中央/左上的「放弃」只是玩家放弃后的状态提示，不是按钮，不能当作轮次依据。
+    """
+    warm, hue = play_button_metrics(image)
+    quit_score = quit_button_score(image)
     scores = {
-        "play_button_gold": round(gold, 3),
-        "pass_button_border": round(min(top_border, bottom_border), 3),
-        "pass_button_interior": round(interior, 1),
-        "pass_button_text": round(text_white, 3),
+        "play_button_warm": round(warm, 3),
+        "play_button_hue": round(hue, 1),
+        "quit_button": round(quit_score, 3),
     }
-    if gold > 0.04:
-        return True, "右下角显示金色「出牌」按钮，当前轮到你领出。", scores
-    if pass_button:
-        return True, "中央显示「放弃」按钮，当前轮到你跟牌。", scores
-    return False, "未检测到「出牌 / 放弃」按钮，当前非你的行动回合。", scores
+    if warm > 0.45 and hue < 35:
+        return True, "右下角显示「出牌」按钮，当前轮到你行动。", scores
+    if quit_score > 0.80:
+        return True, "左下角显示「不出」按钮，当前轮到你跟牌或放弃。", scores
+    return False, "未检测到「出牌 / 不出」按钮，当前非你的行动回合。", scores
 
 
 def normalize_glyph(mask: np.ndarray) -> np.ndarray:
@@ -610,7 +644,10 @@ class ScreenshotRecognizer:
     def _recognize_stage(self, image: np.ndarray, top_hidden: bool = False,
                          landlord: str = "unknown") -> tuple[str, bool, float]:
         # 夺权阶段：顶部三张底牌仍为背面、且场上尚未出现地主徽章；底牌翻开即进入出牌阶段。
-        if top_hidden and landlord == "unknown":
+        # 右下若已亮起金黄「出牌」按钮，说明进入出牌流程（绿色「夺权」按钮色相偏绿不会命中），
+        # 避免底牌被动画/浮层遮住时误锁在夺权阶段。
+        warm, hue = play_button_metrics(image)
+        if top_hidden and landlord == "unknown" and not (warm > 0.45 and hue < 35):
             return "bidding", True, 0.8
         own_turn, _, _ = own_turn_buttons(image)
         return "play", own_turn, 1.0

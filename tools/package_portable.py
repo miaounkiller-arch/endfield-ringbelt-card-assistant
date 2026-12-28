@@ -68,6 +68,7 @@ REQUIRED_FILES = [
     "视频校准工具/视频校准工具.html",
     "视频校准工具/导入模板.py",
     "assets/templates/manifest.json",
+    "assets/ui/buchu_button.png",
     "calibration/cal1_120s.jpg",
     "快速开始.txt",
     "一键自检.bat",

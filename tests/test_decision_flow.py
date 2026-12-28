@@ -22,10 +22,10 @@ from rules import parse_cards  # noqa: E402
 class OwnTurnDetectionTests(unittest.TestCase):
     def test_own_turn_buttons_on_calibration_frames(self):
         expected = {
-            "cal0_20s.jpg": False,   # 夺权阶段，无出牌/放弃按钮
-            "cal1_120s.jpg": True,   # 中央「放弃」按钮
+            "cal0_20s.jpg": False,   # 夺权阶段，无出牌/不出按钮
+            "cal1_120s.jpg": False,  # 中央「放弃」只是放弃提示，非自己回合
             "cal2_82s.jpg": False,   # 对手行动中
-            "cal3_55s.jpg": True,    # 右下角金色「出牌」按钮
+            "cal3_55s.jpg": True,    # 右下角「出牌」按钮（金色高亮）
             "cal4_175s.jpg": False,
             "cal5_232s.jpg": False,
         }
@@ -33,10 +33,24 @@ class OwnTurnDetectionTests(unittest.TestCase):
             own, basis, scores = own_turn_buttons(imread(str(ROOT / "calibration" / name)))
             self.assertEqual(own, want, f"{name} {scores} {basis}")
 
+    def test_own_turn_only_trusts_play_and_buchu_buttons(self):
+        """灰态「出牌」与左下「不出」按钮算自己回合；中央放弃提示不算。"""
+        cases = {
+            # 右下角半透明灰色「出牌」按钮（刚轮到自己、还没选牌）
+            "own_turn_230s_gray_play.jpg": True,
+            # 右下角金色「出牌」+ 左下角亮起「不出」按钮
+            "own_turn_239s_buchu.jpg": True,
+            # 中央「放弃」是放弃之后的提示，此时轮到其他玩家
+            "own_turn_112s_pass_tip.jpg": False,
+        }
+        for name, want in cases.items():
+            own, basis, scores = own_turn_buttons(imread(str(ROOT / "tests" / "fixtures" / name)))
+            self.assertEqual(own, want, f"{name} {scores} {basis}")
+
     def test_analyzer_gates_by_stage_and_turn(self):
         cases = {
             "cal0_20s.jpg": ("bidding", "bid"),
-            "cal1_120s.jpg": ("play", "pass"),
+            "cal1_120s.jpg": ("play", "waiting"),
             "cal2_82s.jpg": ("play", "waiting"),
             "cal3_55s.jpg": ("play", "play"),
             "cal4_175s.jpg": ("play", "waiting"),
