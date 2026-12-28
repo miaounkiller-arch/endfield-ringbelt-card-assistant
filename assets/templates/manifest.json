@@ -228,57 +228,237 @@
     "source": "cal1"
   },
   {
-    "file": "hand_rank_2_cal3_0.png",
+    "file": "joker_BJ_cal0_0.png",
+    "kind": "joker",
+    "label": "BJ",
+    "source": "cal0"
+  },
+  {
+    "file": "joker_SJ_cal0_1.png",
+    "kind": "joker",
+    "label": "SJ",
+    "source": "cal0"
+  },
+  {
+    "file": "hand_rank_2_cal0_2.png",
+    "kind": "rank",
+    "label": "2",
+    "source": "cal0"
+  },
+  {
+    "file": "hand_suit_S_cal0_2.png",
+    "kind": "suit",
+    "label": "S",
+    "source": "cal0"
+  },
+  {
+    "file": "hand_rank_K_cal0_3.png",
+    "kind": "rank",
+    "label": "K",
+    "source": "cal0"
+  },
+  {
+    "file": "hand_suit_C_cal0_3.png",
+    "kind": "suit",
+    "label": "C",
+    "source": "cal0"
+  },
+  {
+    "file": "hand_rank_J_cal0_4.png",
+    "kind": "rank",
+    "label": "J",
+    "source": "cal0"
+  },
+  {
+    "file": "hand_suit_H_cal0_4.png",
+    "kind": "suit",
+    "label": "H",
+    "source": "cal0"
+  },
+  {
+    "file": "hand_rank_J_cal0_5.png",
+    "kind": "rank",
+    "label": "J",
+    "source": "cal0"
+  },
+  {
+    "file": "hand_suit_D_cal0_5.png",
+    "kind": "suit",
+    "label": "D",
+    "source": "cal0"
+  },
+  {
+    "file": "hand_rank_10_cal0_6.png",
+    "kind": "rank",
+    "label": "10",
+    "source": "cal0"
+  },
+  {
+    "file": "hand_suit_H_cal0_6.png",
+    "kind": "suit",
+    "label": "H",
+    "source": "cal0"
+  },
+  {
+    "file": "hand_rank_9_cal0_7.png",
+    "kind": "rank",
+    "label": "9",
+    "source": "cal0"
+  },
+  {
+    "file": "hand_suit_H_cal0_7.png",
+    "kind": "suit",
+    "label": "H",
+    "source": "cal0"
+  },
+  {
+    "file": "hand_rank_8_cal0_8.png",
+    "kind": "rank",
+    "label": "8",
+    "source": "cal0"
+  },
+  {
+    "file": "hand_suit_C_cal0_8.png",
+    "kind": "suit",
+    "label": "C",
+    "source": "cal0"
+  },
+  {
+    "file": "hand_rank_8_cal0_9.png",
+    "kind": "rank",
+    "label": "8",
+    "source": "cal0"
+  },
+  {
+    "file": "hand_suit_D_cal0_9.png",
+    "kind": "suit",
+    "label": "D",
+    "source": "cal0"
+  },
+  {
+    "file": "hand_rank_7_cal0_10.png",
+    "kind": "rank",
+    "label": "7",
+    "source": "cal0"
+  },
+  {
+    "file": "hand_suit_D_cal0_10.png",
+    "kind": "suit",
+    "label": "D",
+    "source": "cal0"
+  },
+  {
+    "file": "hand_rank_6_cal0_11.png",
+    "kind": "rank",
+    "label": "6",
+    "source": "cal0"
+  },
+  {
+    "file": "hand_suit_H_cal0_11.png",
+    "kind": "suit",
+    "label": "H",
+    "source": "cal0"
+  },
+  {
+    "file": "hand_rank_6_cal0_12.png",
+    "kind": "rank",
+    "label": "6",
+    "source": "cal0"
+  },
+  {
+    "file": "hand_suit_D_cal0_12.png",
+    "kind": "suit",
+    "label": "D",
+    "source": "cal0"
+  },
+  {
+    "file": "hand_rank_5_cal0_13.png",
+    "kind": "rank",
+    "label": "5",
+    "source": "cal0"
+  },
+  {
+    "file": "hand_suit_C_cal0_13.png",
+    "kind": "suit",
+    "label": "C",
+    "source": "cal0"
+  },
+  {
+    "file": "hand_rank_5_cal0_14.png",
+    "kind": "rank",
+    "label": "5",
+    "source": "cal0"
+  },
+  {
+    "file": "hand_suit_D_cal0_14.png",
+    "kind": "suit",
+    "label": "D",
+    "source": "cal0"
+  },
+  {
+    "file": "hand_rank_4_cal0_15.png",
+    "kind": "rank",
+    "label": "4",
+    "source": "cal0"
+  },
+  {
+    "file": "hand_suit_H_cal0_15.png",
+    "kind": "suit",
+    "label": "H",
+    "source": "cal0"
+  },
+  {
+    "file": "hand_rank_3_cal0_16.png",
+    "kind": "rank",
+    "label": "3",
+    "source": "cal0"
+  },
+  {
+    "file": "hand_suit_C_cal0_16.png",
+    "kind": "suit",
+    "label": "C",
+    "source": "cal0"
+  },
+  {
+    "file": "joker_BJ_cal3_0.png",
+    "kind": "joker",
+    "label": "BJ",
+    "source": "cal3"
+  },
+  {
+    "file": "joker_SJ_cal3_1.png",
+    "kind": "joker",
+    "label": "SJ",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_rank_2_cal3_2.png",
     "kind": "rank",
     "label": "2",
     "source": "cal3"
   },
   {
-    "file": "hand_suit_S_cal3_0.png",
+    "file": "hand_suit_S_cal3_2.png",
     "kind": "suit",
     "label": "S",
     "source": "cal3"
   },
   {
-    "file": "hand_rank_A_cal3_1.png",
+    "file": "hand_rank_A_cal3_3.png",
     "kind": "rank",
     "label": "A",
     "source": "cal3"
   },
   {
-    "file": "hand_suit_S_cal3_1.png",
+    "file": "hand_suit_S_cal3_3.png",
     "kind": "suit",
     "label": "S",
     "source": "cal3"
   },
   {
-    "file": "hand_rank_K_cal3_2.png",
+    "file": "hand_rank_K_cal3_4.png",
     "kind": "rank",
     "label": "K",
-    "source": "cal3"
-  },
-  {
-    "file": "hand_suit_C_cal3_2.png",
-    "kind": "suit",
-    "label": "C",
-    "source": "cal3"
-  },
-  {
-    "file": "hand_rank_Q_cal3_3.png",
-    "kind": "rank",
-    "label": "Q",
-    "source": "cal3"
-  },
-  {
-    "file": "hand_suit_H_cal3_3.png",
-    "kind": "suit",
-    "label": "H",
-    "source": "cal3"
-  },
-  {
-    "file": "hand_rank_Q_cal3_4.png",
-    "kind": "rank",
-    "label": "Q",
     "source": "cal3"
   },
   {
@@ -288,9 +468,9 @@
     "source": "cal3"
   },
   {
-    "file": "hand_rank_J_cal3_5.png",
+    "file": "hand_rank_Q_cal3_5.png",
     "kind": "rank",
-    "label": "J",
+    "label": "Q",
     "source": "cal3"
   },
   {
@@ -300,21 +480,21 @@
     "source": "cal3"
   },
   {
-    "file": "hand_rank_J_cal3_6.png",
+    "file": "hand_rank_Q_cal3_6.png",
+    "kind": "rank",
+    "label": "Q",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_suit_C_cal3_6.png",
+    "kind": "suit",
+    "label": "C",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_rank_J_cal3_7.png",
     "kind": "rank",
     "label": "J",
-    "source": "cal3"
-  },
-  {
-    "file": "hand_suit_D_cal3_6.png",
-    "kind": "suit",
-    "label": "D",
-    "source": "cal3"
-  },
-  {
-    "file": "hand_rank_10_cal3_7.png",
-    "kind": "rank",
-    "label": "10",
     "source": "cal3"
   },
   {
@@ -324,69 +504,69 @@
     "source": "cal3"
   },
   {
-    "file": "hand_rank_9_cal3_8.png",
+    "file": "hand_rank_J_cal3_8.png",
+    "kind": "rank",
+    "label": "J",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_suit_D_cal3_8.png",
+    "kind": "suit",
+    "label": "D",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_rank_10_cal3_9.png",
+    "kind": "rank",
+    "label": "10",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_suit_H_cal3_9.png",
+    "kind": "suit",
+    "label": "H",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_rank_9_cal3_10.png",
     "kind": "rank",
     "label": "9",
     "source": "cal3"
   },
   {
-    "file": "hand_suit_H_cal3_8.png",
+    "file": "hand_suit_H_cal3_10.png",
     "kind": "suit",
     "label": "H",
     "source": "cal3"
   },
   {
-    "file": "hand_rank_8_cal3_9.png",
+    "file": "hand_rank_8_cal3_11.png",
     "kind": "rank",
     "label": "8",
     "source": "cal3"
   },
   {
-    "file": "hand_suit_C_cal3_9.png",
+    "file": "hand_suit_C_cal3_11.png",
     "kind": "suit",
     "label": "C",
     "source": "cal3"
   },
   {
-    "file": "hand_rank_8_cal3_10.png",
+    "file": "hand_rank_8_cal3_12.png",
     "kind": "rank",
     "label": "8",
     "source": "cal3"
   },
   {
-    "file": "hand_suit_D_cal3_10.png",
+    "file": "hand_suit_D_cal3_12.png",
     "kind": "suit",
     "label": "D",
     "source": "cal3"
   },
   {
-    "file": "hand_rank_7_cal3_11.png",
+    "file": "hand_rank_7_cal3_13.png",
     "kind": "rank",
     "label": "7",
-    "source": "cal3"
-  },
-  {
-    "file": "hand_suit_D_cal3_11.png",
-    "kind": "suit",
-    "label": "D",
-    "source": "cal3"
-  },
-  {
-    "file": "hand_rank_6_cal3_12.png",
-    "kind": "rank",
-    "label": "6",
-    "source": "cal3"
-  },
-  {
-    "file": "hand_suit_H_cal3_12.png",
-    "kind": "suit",
-    "label": "H",
-    "source": "cal3"
-  },
-  {
-    "file": "hand_rank_6_cal3_13.png",
-    "kind": "rank",
-    "label": "6",
     "source": "cal3"
   },
   {
@@ -396,21 +576,21 @@
     "source": "cal3"
   },
   {
-    "file": "hand_rank_5_cal3_14.png",
+    "file": "hand_rank_6_cal3_14.png",
     "kind": "rank",
-    "label": "5",
+    "label": "6",
     "source": "cal3"
   },
   {
-    "file": "hand_suit_C_cal3_14.png",
+    "file": "hand_suit_H_cal3_14.png",
     "kind": "suit",
-    "label": "C",
+    "label": "H",
     "source": "cal3"
   },
   {
-    "file": "hand_rank_5_cal3_15.png",
+    "file": "hand_rank_6_cal3_15.png",
     "kind": "rank",
-    "label": "5",
+    "label": "6",
     "source": "cal3"
   },
   {
@@ -420,25 +600,49 @@
     "source": "cal3"
   },
   {
-    "file": "hand_rank_4_cal3_16.png",
+    "file": "hand_rank_5_cal3_16.png",
+    "kind": "rank",
+    "label": "5",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_suit_C_cal3_16.png",
+    "kind": "suit",
+    "label": "C",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_rank_5_cal3_17.png",
+    "kind": "rank",
+    "label": "5",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_suit_D_cal3_17.png",
+    "kind": "suit",
+    "label": "D",
+    "source": "cal3"
+  },
+  {
+    "file": "hand_rank_4_cal3_18.png",
     "kind": "rank",
     "label": "4",
     "source": "cal3"
   },
   {
-    "file": "hand_suit_H_cal3_16.png",
+    "file": "hand_suit_H_cal3_18.png",
     "kind": "suit",
     "label": "H",
     "source": "cal3"
   },
   {
-    "file": "hand_rank_3_cal3_17.png",
+    "file": "hand_rank_3_cal3_19.png",
     "kind": "rank",
     "label": "3",
     "source": "cal3"
   },
   {
-    "file": "hand_suit_C_cal3_17.png",
+    "file": "hand_suit_C_cal3_19.png",
     "kind": "suit",
     "label": "C",
     "source": "cal3"
@@ -694,6 +898,42 @@
     "kind": "rank",
     "label": "6",
     "source": "single-cal5"
+  },
+  {
+    "file": "digit_1_cal0_left_0.png",
+    "kind": "digit",
+    "label": "1",
+    "source": "cal0"
+  },
+  {
+    "file": "digit_7_cal0_left_1.png",
+    "kind": "digit",
+    "label": "7",
+    "source": "cal0"
+  },
+  {
+    "file": "digit_1_cal0_right_0.png",
+    "kind": "digit",
+    "label": "1",
+    "source": "cal0"
+  },
+  {
+    "file": "digit_7_cal0_right_1.png",
+    "kind": "digit",
+    "label": "7",
+    "source": "cal0"
+  },
+  {
+    "file": "digit_1_cal0_self_0.png",
+    "kind": "digit",
+    "label": "1",
+    "source": "cal0"
+  },
+  {
+    "file": "digit_7_cal0_self_1.png",
+    "kind": "digit",
+    "label": "7",
+    "source": "cal0"
   },
   {
     "file": "digit_1_cal1_left_0.png",

@@ -241,12 +241,25 @@ class RecognizerOptimizationTests(unittest.TestCase):
             self.assertEqual(first[key], second[key], key)
         self.assertLess(cached_ms, 100, f"同一帧重复识别应命中区域缓存，实际 {cached_ms:.0f}ms")
 
-    def test_count_mismatch_falls_back_to_full_search(self):
-        """cal3 界面显示 20 张但实际只有 18 张可见牌：受限搜索不合法时必须回退全量搜索。"""
+    def test_wrong_expected_count_falls_back_to_full_search(self):
+        """张数识别给错时（这里故意传 18，实际 20 张），受限搜索不可接受就回退全量搜索。"""
+        import recognizer as R
+
         image = imread(str(ROOT / "calibration" / "cal3_55s.jpg"))
-        state = self.recognizer.recognize(image)["state"]
-        self.assertEqual(len(state["hand"]), 18)
-        self.assertEqual(state["counts"]["self"], 20)
+        normalized, _ = R.align_to_reference(image)
+        span = R.white_card_span(normalized, R.HAND_ROI)
+        bbox = (span[0], R.HAND_ROI[1], span[1] - span[0], R.HAND_ROI[3])
+        result = self.recognizer._recognize_grid(normalized, bbox, "hand", expected_count=18)
+        self.assertEqual(len(result["cards"]), 20)
+        self.assertEqual(result["cards"][:2], ["BJ", "SJ"])
+
+    def test_wide_hand_roi_covers_20_card_hand(self):
+        """宽手牌 ROI 下 20 张满手（含两张王）与 17 张夺权手牌都能完整识别。"""
+        cal3 = self.recognizer.recognize(imread(str(ROOT / "calibration" / "cal3_55s.jpg")))
+        self.assertEqual(len(cal3["state"]["hand"]), 20)
+        self.assertEqual(cal3["state"]["hand"][:2], ["BJ", "SJ"])
+        self.assertEqual(cal3["state"]["counts"]["self"], 20)
+        self.assertEqual([u for u in cal3["uncertainties"] if u["severity"] == "high"], [])
 
 
 class ProfileUnificationTests(unittest.TestCase):
@@ -320,13 +333,20 @@ class BiddingStageTests(unittest.TestCase):
         cls.recognizer = ScreenshotRecognizer()
 
     def test_bidding_frame_detected(self):
-        """cal0：顶部三张底牌仍为背面且无地主徽章 → 夺权阶段。"""
+        """cal0：顶部三张底牌仍为背面且无地主徽章 → 夺权阶段；17 张手牌与三家牌数完整识别。"""
         result = self.recognizer.recognize(imread(str(ROOT / "calibration" / "cal0_20s.jpg")))
         state = result["state"]
         self.assertTrue(state["top_hidden"])
         self.assertEqual(state["stage"], "bidding")
         self.assertEqual(state["landlord"], "unknown")
+        self.assertEqual(state["hand"], ["BJ", "SJ", "2", "K", "J", "J", "10", "9", "8", "8", "7", "6", "6", "5", "5", "4", "3"])
+        self.assertEqual(state["counts"], {"left": 17, "right": 17, "self": 17})
         self.assertNotIn("landlord", [item["field"] for item in result["uncertainties"]])
+        self.assertEqual([item for item in result["uncertainties"] if item["severity"] == "high"], [])
+        from app import build_advice
+
+        advice = build_advice(state, result["uncertainties"], False)
+        self.assertEqual(advice["recommended"]["action"], "bid")
 
     def test_play_frames_stay_play_stage(self):
         for name in ("cal1_120s.jpg", "cal2_82s.jpg", "cal4_175s.jpg"):
@@ -431,6 +451,24 @@ class AssistantApiGuardTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(data["state"]["hand"], ["3", "4", "5", "6", "7"])
         self.assertEqual(data["state"]["advice"]["recommended"]["action"], "play")
+
+
+class AdvisorLeadHeuristicTests(unittest.TestCase):
+    def test_one_card_opponent_prefers_highest_single(self):
+        hand = parse_cards("3 5 7 9 J K 2")
+        urgent = advise(hand, "right", None, "none", {"self": 7, "left": 10, "right": 1}, "play")
+        self.assertEqual(urgent["recommended"]["action"], "play")
+        self.assertEqual(urgent["recommended"]["cards"], ["2"])
+        calm = advise(hand, "right", None, "none", {"self": 7, "left": 10, "right": 10}, "play")
+        self.assertEqual(calm["recommended"]["cards"], ["3"])  # 无临界对手时仍低牌优先
+
+    def test_two_card_opponent_avoids_leading_pair(self):
+        hand = parse_cards("3 3 5 7 9 J K 2")
+        urgent = advise(hand, "right", None, "none", {"self": 8, "left": 10, "right": 2}, "play")
+        self.assertEqual(urgent["recommended"]["action"], "play")
+        self.assertEqual(urgent["recommended"]["kind"], "single")
+        calm = advise(hand, "right", None, "none", {"self": 8, "left": 10, "right": 10}, "play")
+        self.assertEqual(calm["recommended"]["kind"], "pair")
 
 
 class EvaluateScriptTests(unittest.TestCase):

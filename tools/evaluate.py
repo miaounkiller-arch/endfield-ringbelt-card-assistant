@@ -3,6 +3,7 @@
 真值来源（都与仓库现有文件对齐，避免再次漂移）：
   - tests/test_new_calibration.py 的 TRUTH：cal1/cal3/cal4/cal5 的手牌、底牌、剩余牌数、地主；
   - bootstrap_templates.py 的 TABLE_TRUTH / SINGLE_TRUTH：cal1/cal2/cal4/cal5 的出牌区真值；
+  - bootstrap_templates.py 的 HAND_TRUTH / COUNTS_TRUTH：cal0 夺权阶段帧的手牌与牌数；
   - calibration_service.annotation_cases()：用户通过「截图导入校准」标注的画面。
 
 指标口径：
@@ -51,6 +52,10 @@ PERTURBATIONS = ("shrink_0.75", "bright_+30", "blur_3x3", "jpeg_q55", "letterbox
 GENERALIZATION_IMAGES = ("cal1", "cal4")
 
 
+def _ranks(labels):
+    return [label if label in ("SJ", "BJ") else label[:-1] for label in labels]
+
+
 def build_truth() -> list[dict]:
     """把三处真值源合并成统一的评估用例列表。"""
     cases: list[dict] = []
@@ -84,6 +89,16 @@ def build_truth() -> list[dict]:
         ensure_case(frame)["played"]["right" if bbox[1] < 500 else "self"] = list(labels)
     for frame, (bbox, labels) in bt.SINGLE_TRUTH.items():
         ensure_case(frame)["played"]["right" if bbox[1] < 500 else "self"] = list(labels)
+
+    # 夺权阶段帧 cal0：底牌背面朝上（top 无真值）、无出牌区，手牌/牌数真值来自 bootstrap_templates
+    if "cal0_20s.jpg" in bt.HAND_TRUTH and "cal0_20s.jpg" in bt.COUNTS_TRUTH:
+        cases.append({
+            "name": "cal0", "path": "calibration/cal0_20s.jpg",
+            "hand": _ranks(bt.HAND_TRUTH["cal0_20s.jpg"]), "top": None, "played": {},
+            "counts": dict(bt.COUNTS_TRUTH["cal0_20s.jpg"]),
+            "fields": {"landlord": "unknown"},
+            "source": "夺权阶段帧（bootstrap_templates.HAND_TRUTH / COUNTS_TRUTH）",
+        })
 
     # 用户导入校准的画面（calibration/annotations.json）
     for item in annotation_cases():
@@ -265,6 +280,7 @@ def evaluate(recognizer=None, include_perturb: bool = True) -> dict:
             "truth_sources": [
                 "tests/test_new_calibration.py::TRUTH（手牌/底牌/牌数/地主）",
                 "bootstrap_templates.py::TABLE_TRUTH / SINGLE_TRUTH（出牌区）",
+                "bootstrap_templates.py::HAND_TRUTH / COUNTS_TRUTH（cal0 夺权帧）",
                 "calibration/annotations.json（用户导入校准）",
             ],
             "definition": "逐牌=LCS 保序对齐命中/真值；张数=区域预测长度等于真值长度；"
