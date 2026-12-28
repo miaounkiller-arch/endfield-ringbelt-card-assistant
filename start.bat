@@ -39,12 +39,6 @@ if not defined PY_CMD (
 )
 
 if not defined PY_CMD (
-  for /d %%D in ("%USERPROFILE%\.workbuddy\binaries\python\versions\3.*") do (
-    if not defined PY_CMD if exist "%%~D\python.exe" set "PY_CMD="%%~D\python.exe""
-  )
-)
-
-if not defined PY_CMD (
   echo [ERROR] No usable Python found: runtime\python.exe is missing or broken, and no system Python 3.9+ was detected.
   echo         Zero-install fix: download the portable zip from GitHub Releases, extract it completely, then double-click start.bat.
   echo         The portable zip already bundles Python in runtime\, so the target PC needs neither Python nor internet.

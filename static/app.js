@@ -575,7 +575,26 @@ $("analyzeNowButton").addEventListener("click", async () => {
   $(id).addEventListener("change", pushConfig);
 });
 
+async function loadSamples() {
+  // samples/ 不入库（便携包才带示例图）：源码目录里没有示例图时隐藏按钮，避免点了报错。
+  try {
+    const data = await getJSON("/api/samples");
+    const available = new Set(data.samples || []);
+    let any = false;
+    document.querySelectorAll("[data-sample]").forEach((button) => {
+      const ok = available.has(Number(button.dataset.sample));
+      button.hidden = !ok;
+      if (ok) any = true;
+    });
+    const row = document.querySelector(".sample-row");
+    if (row && !any) row.hidden = true;
+  } catch (error) {
+    // 示例图探测失败不影响其它功能
+  }
+}
+
 loadWindows().then(pollStatus);
+loadSamples();
 getJSON("/api/llm-comment").then(renderComment).catch(() => {});
 state.pollTimer = setInterval(pollStatus, 800);
 

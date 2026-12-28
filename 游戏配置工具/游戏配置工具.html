@@ -178,7 +178,16 @@
     profiles.forEach(p=>{
       const d = document.createElement('div');
       d.className = 'profile-item' + (p.name===cfgName ? ' current' : '');
-      d.innerHTML = `<span class="nm">${p.name}</span>${p.active?'<span class="tag-act">当前</span>':''}`;
+      const nm = document.createElement('span');
+      nm.className = 'nm';
+      nm.textContent = p.name;
+      d.appendChild(nm);
+      if (p.active){
+        const tag = document.createElement('span');
+        tag.className = 'tag-act';
+        tag.textContent = '当前';
+        d.appendChild(tag);
+      }
       d.addEventListener('click', ()=> loadConfig(p.name));
       box.appendChild(d);
     });

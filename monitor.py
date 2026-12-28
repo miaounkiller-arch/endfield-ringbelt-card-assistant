@@ -79,14 +79,22 @@ class WindowMonitor:
         return clean
 
     def start(self, config: dict | None = None) -> dict:
+        clean = self._validate(config or {})
         with self._lock:
-            clean = self._validate(config or {})
             self.config = clean
             self.last_error = None
             self._consecutive_errors = 0
             self._force.set()
             if self.running:
                 self._log("监控参数已更新，立即重新分析当前画面。")
+                return self.status()
+            old_thread = self._thread
+        # 上一轮 stop() 后线程可能还在收尾（例如正在识别最后一帧）：先等它退出再启动新线程，
+        # 否则旧线程醒来后会和新线程同时采集（stop → 立刻 start 时必现）。
+        if old_thread is not None and old_thread.is_alive() and old_thread is not threading.current_thread():
+            old_thread.join(timeout=5.0)
+        with self._lock:
+            if self.running:
                 return self.status()
             self._stop.clear()
             self.running = True
@@ -98,9 +106,14 @@ class WindowMonitor:
     def stop(self) -> dict:
         with self._lock:
             self._stop.set()
+            thread = self._thread
+            self._thread = None
             self.running = False
             self._log("监控已停止，保留最后一次分析结果。")
-            return self.status()
+        # 等待采集线程真正退出，避免紧接着 start() 时出现两个采集线程。
+        if thread is not None and thread.is_alive() and thread is not threading.current_thread():
+            thread.join(timeout=5.0)
+        return self.status()
 
     def update(self, config: dict) -> dict:
         with self._lock:
@@ -141,6 +154,7 @@ class WindowMonitor:
 
     def _run(self) -> None:
         while not self._stop.is_set():
+            loop_started = time.time()
             with self._lock:
                 config = dict(self.config)
             try:
@@ -196,7 +210,9 @@ class WindowMonitor:
                     if self.last_error != message:
                         self.last_error = message
                         self._log(f"捕获/识别异常：{message}", "error")
-            self._stop.wait(config["interval"])
+            # 按固定节拍等待：扣除本轮采集 + 识别耗时，避免周期被拉长成 interval + 分析耗时。
+            elapsed = time.time() - loop_started
+            self._stop.wait(max(0.0, config["interval"] - elapsed))
         with self._lock:
             self.running = False
 

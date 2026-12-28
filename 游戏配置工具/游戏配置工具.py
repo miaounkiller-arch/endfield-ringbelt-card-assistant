@@ -34,20 +34,22 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import game_profile as gp  # noqa: E402
+import local_http  # noqa: E402
+import ollama_util  # noqa: E402
+from atomic_io import atomic_write_text  # noqa: E402
 
 HTML_FILE = THIS_DIR / "游戏配置工具.html"
 DEFAULT_MODEL = "qwen2.5vl:7b"
 DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434"
+MAX_BODY = 25 * 1024 * 1024
+INVALID_NAME_CHARS = set('\\/:*?"<>|')
+RESERVED_NAMES = {"CON", "PRN", "AUX", "NUL",
+                  *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
 
 
 def normalize_ollama_url(raw: str | None) -> str:
     """把 OLLAMA_URL / OLLAMA_HOST 规范成 http(s)://host:port 形式（带默认值）。"""
-    value = (raw or "").strip()
-    if not value:
-        return DEFAULT_OLLAMA_URL
-    if "://" not in value:
-        value = "http://" + value
-    return value.rstrip("/")
+    return ollama_util.normalize_ollama_url(raw, DEFAULT_OLLAMA_URL)
 
 
 OLLAMA_URL = normalize_ollama_url(os.environ.get("OLLAMA_URL") or os.environ.get("OLLAMA_HOST"))
@@ -191,6 +193,29 @@ def _profile_to_config_name(name: str) -> str:
     return name[:-5] if name.lower().endswith(".json") else name
 
 
+def valid_profile_name(name) -> str | None:
+    """校验配置名：禁止路径分隔符/控制字符/Windows 保留名，防止写出配置目录。"""
+    clean = _profile_to_config_name(str(name or "").strip()).strip()
+    if not clean or clean in (".", "..") or len(clean) > 80 or clean.endswith("."):
+        return None
+    if any(char in INVALID_NAME_CHARS or ord(char) < 32 for char in clean):
+        return None
+    if clean.upper() in RESERVED_NAMES:
+        return None
+    return clean
+
+
+def profile_file(name) -> Path | None:
+    """把配置名解析为「配置目录内」的 .json 路径；非法名或越界返回 None。"""
+    clean = valid_profile_name(name)
+    if clean is None:
+        return None
+    path = (gp.PROFILE_DIR / f"{clean}.json").resolve()
+    if path.parent != gp.PROFILE_DIR.resolve():
+        return None
+    return path
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "GameConfigTool/1.0"
 
@@ -206,16 +231,31 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _reject_foreign(self, method: str) -> bool:
+        """拒绝非本地 Host / 跨站 POST（防 DNS rebinding 与跨站盲发）。"""
+        reason = local_http.rejection(method, self.headers, self.server.server_address[0])
+        if reason is None:
+            return False
+        self._json({"error": reason}, 403)
+        return True
+
     def _read_json(self) -> dict:
         try:
             length = int(self.headers.get("Content-Length", 0) or 0)
-            raw = self.rfile.read(length) if length else b"{}"
+        except ValueError as error:
+            raise ValueError("Content-Length 不合法") from error
+        if length < 0 or length > MAX_BODY:
+            raise ValueError("请求体过大，请控制在 25MB 以内。")
+        raw = self.rfile.read(length) if length else b"{}"
+        try:
             return json.loads(raw.decode("utf-8")) if raw else {}
-        except Exception:
-            return {}
+        except (UnicodeDecodeError, json.JSONDecodeError) as error:
+            raise ValueError("请求体不是合法的 JSON。") from error
 
     # ---------- GET ----------
     def do_GET(self):
+        if self._reject_foreign("GET"):
+            return
         parsed = urlparse(self.path)
         path, qs = parsed.path, parse_qs(parsed.query)
         if path in ("/", "/index.html"):
@@ -243,8 +283,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/profile":
             name = (qs.get("name") or [""])[0]
-            p = gp.resolve_path(name) if name else None
-            if p is None:
+            p = profile_file(name)
+            if p is None or not p.is_file():
                 self._json({"error": f"未找到配置：{name}"}, 404)
                 return
             try:
@@ -265,29 +305,39 @@ class Handler(BaseHTTPRequestHandler):
 
     # ---------- POST ----------
     def do_POST(self):
+        if self._reject_foreign("POST"):
+            return
         parsed = urlparse(self.path)
-        path, qs = parsed.path, parse_qs(parsed.query)
-        body = self._read_json()
+        try:
+            body = self._read_json()
+        except ValueError as error:
+            self._json({"error": str(error)}, 400)
+            return
+        self._handle_post(parsed.path, parse_qs(parsed.query), body)
 
+    def _handle_post(self, path, qs, body):
         if path == "/api/profile":
             name = (qs.get("name") or [body.get("name") or ""])[0].strip()
             cfg = body.get("config")
             if not name or not isinstance(cfg, dict):
                 self._json({"error": "缺少 name/config"}, 400)
                 return
-            name = _profile_to_config_name(name).strip()
-            if not name or any(c in name for c in '\\/:*?"<>|'):
-                self._json({"error": "配置名不合法"}, 400)
+            name = valid_profile_name(name)
+            p = profile_file(name) if name else None
+            if p is None:
+                self._json({"error": "配置名不合法（不能包含路径分隔符、控制字符或使用系统保留名）"}, 400)
                 return
             with _WRITE_LOCK:
                 gp.PROFILE_DIR.mkdir(parents=True, exist_ok=True)
-                p = gp.PROFILE_DIR / f"{name}.json"
-                p.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+                atomic_write_text(p, json.dumps(cfg, ensure_ascii=False, indent=2))
             self._json({"ok": True, "name": name, "file": str(p)})
             return
         if path == "/api/delete":
-            name = _profile_to_config_name(str(body.get("name", "")).strip())
-            p = gp.PROFILE_DIR / f"{name}.json"
+            name = valid_profile_name(body.get("name", ""))
+            p = profile_file(name) if name else None
+            if p is None:
+                self._json({"error": "配置名不合法"}, 400)
+                return
             if not p.is_file():
                 self._json({"error": "未找到配置"}, 404)
                 return
@@ -298,7 +348,11 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"ok": True})
             return
         if path == "/api/activate":
-            name = str(body.get("name", "")).strip()
+            name = valid_profile_name(body.get("name", ""))
+            p = profile_file(name) if name else None
+            if p is None or not p.is_file():
+                self._json({"error": f"未找到配置：{body.get('name', '')}"}, 404)
+                return
             try:
                 actual = gp.set_active(name)
             except FileNotFoundError as error:
@@ -340,6 +394,8 @@ def main():
     url = f"http://{args.host}:{args.port}"
     print(f"游戏配置工具已启动：{url}")
     print(f"配置目录：{gp.PROFILE_DIR}  当前生效：{gp.active_name()}")
+    if args.host not in ("127.0.0.1", "localhost", "::1"):
+        print(f"警告：正在监听非回环地址 {args.host}，局域网内其它设备也能访问本工具（含保存/删除配置的接口）。")
     if not args.no_browser:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try:

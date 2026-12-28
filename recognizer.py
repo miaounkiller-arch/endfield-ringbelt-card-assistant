@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from pathlib import Path
+import hashlib
 import json
 import math
 
@@ -45,6 +46,10 @@ LANDLORD_BADGE_ROIS = {seat: tuple(roi) for seat, roi in _PROFILE["landlord_badg
 CLOCKWISE_ORDER = ("self", "left", "right")
 UPSTREAM_ORDER = ("right", "left")
 CLOCKWISE_TEXT = "你 → 左家 → 右家 → 你"
+
+# 已按牌数识别结果尝试过「该张数」后，平均置信度低于该值、或牌面不合法（同一点数超过 4 张等）
+# 就回退到 1..max 全量搜索，避免牌数识别偶发错误时把真正的手牌张数漏掉。
+COUNT_FALLBACK_SCORE = 0.70
 
 
 def infer_target_seat(played_cards: dict, passed: dict) -> tuple[str, str, float]:
@@ -161,42 +166,88 @@ def normalize_glyph(mask: np.ndarray) -> np.ndarray:
     return canvas
 
 
+def count_glyphs(image: np.ndarray, seat: str) -> list[np.ndarray]:
+    """裁出某座位剩余牌数区域里的数字轮廓（已剔除卡牌图标等杂散元素）。
+
+    识别与模板生成共用这一份实现，保证「裁模板」与「跑识别」的取样口径一致。
+    """
+    x1, y1, x2, y2 = COUNT_ROIS[seat]
+    gray = cv2.cvtColor(image[y1:y2, x1:x2], cv2.COLOR_BGR2GRAY)
+    mask = (gray > 160).astype("uint8") * 255
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    boxes = []
+    for contour in contours:
+        x, y, w, h = cv2.boundingRect(contour)
+        # 新数字为白色粗体，高度约 17~27px（底部自己牌数更小约 14~18px）
+        if 12 <= h <= 32 and 3 <= w <= 22 and y >= 1:
+            boxes.append((x, y, w, h))
+    # 数字都在同一基线上；卡牌图标/杂散元素偏下或偏上，按中位基线剔除。
+    if boxes:
+        baseline = float(np.median([box[1] for box in boxes]))
+        boxes = [box for box in boxes if abs(box[1] - baseline) <= 4]
+    if not boxes:
+        return []
+    # 同一牌数框里的数字字号一致；高度明显偏离中位数的通常是左侧卡牌图标（如「♠ 2」的图标）。
+    median_h = float(np.median([box[3] for box in boxes]))
+    boxes = [box for box in boxes if abs(box[3] - median_h) <= max(3.0, median_h * 0.25)]
+    boxes.sort()
+    return [mask[y:y + h, x:x + w] for x, y, w, h in boxes]
+
+
 class ScreenshotRecognizer:
     def __init__(self) -> None:
-        with (TEMPLATE_DIR / "manifest.json").open(encoding="utf-8") as handle:
-            manifest = json.load(handle)
+        manifest_path = TEMPLATE_DIR / "manifest.json"
+        try:
+            with manifest_path.open(encoding="utf-8") as handle:
+                manifest = json.load(handle)
+        except FileNotFoundError as error:
+            raise RuntimeError(
+                f"找不到模板清单：{manifest_path}；请运行 python bootstrap_templates.py 重建模板库。") from error
+        except (OSError, json.JSONDecodeError) as error:
+            raise RuntimeError(
+                f"模板清单损坏：{manifest_path}（{error}）；请运行 python bootstrap_templates.py 重建模板库。") from error
+        if not isinstance(manifest, list):
+            raise RuntimeError(f"模板清单格式异常：{manifest_path}；请运行 python bootstrap_templates.py 重建模板库。")
         self.templates = defaultdict(list)
         for item in manifest:
             image = imread(str(TEMPLATE_DIR / item["file"]), cv2.IMREAD_GRAYSCALE)
             if image is not None:
                 self.templates[item["kind"]].append((item["label"], image))
+        # 归一化数字模板（32x32）的 std 只依赖模板本身，加载时算一次即可。
+        self._digit_templates = [(label, template, float(np.std(template)))
+                                 for label, template in self.templates["digit"]]
         self._scaled_cache = {}
+        self._region_cache: dict[str, tuple[str, dict]] = {}
 
-    def _scaled(self, kind: str, scale: float) -> list[tuple[str, np.ndarray]]:
+    def _scaled(self, kind: str, scale: float) -> tuple[list[tuple[str, np.ndarray, float]], int, int]:
+        """返回 (缩放后的模板列表, 最大宽, 最大高)；每项附带模板 std，避免每次匹配重复计算。"""
         key = (kind, round(scale, 2))
-        if key not in self._scaled_cache:
+        cached = self._scaled_cache.get(key)
+        if cached is None:
             scaled = []
             for label, template in self.templates[kind]:
                 size = (max(3, round(template.shape[1] * scale)), max(3, round(template.shape[0] * scale)))
-                scaled.append((label, cv2.resize(template, size, interpolation=cv2.INTER_AREA)))
-            self._scaled_cache[key] = scaled
-        return self._scaled_cache[key]
+                resized = cv2.resize(template, size, interpolation=cv2.INTER_AREA)
+                scaled.append((label, resized, float(np.std(resized))))
+            max_w = max((item[1].shape[1] for item in scaled), default=0)
+            max_h = max((item[1].shape[0] for item in scaled), default=0)
+            cached = (scaled, max_w, max_h)
+            self._scaled_cache[key] = cached
+        return cached
 
     @staticmethod
-    def _match(patch: np.ndarray, template: np.ndarray) -> float:
-        if patch.size == 0 or template.size == 0 or patch.shape[0] < template.shape[0] or patch.shape[1] < template.shape[1]:
+    def _match(patch: np.ndarray, template: np.ndarray, patch_std: float, template_std: float) -> float:
+        if patch.shape[0] < template.shape[0] or patch.shape[1] < template.shape[1]:
             return -1.0
-        if float(np.std(patch)) < 2 or float(np.std(template)) < 2:
+        if patch_std < 2 or template_std < 2:
             return -1.0
         result = cv2.matchTemplate(patch, template, cv2.TM_CCOEFF_NORMED)
         return float(np.max(result))
 
     def _match_at(self, image: np.ndarray, left: int, top: int, kind: str, scale: float, pad_x: int = 5, pad_y: int = 5) -> dict:
-        templates = self._scaled(kind, scale)
+        templates, max_w, max_h = self._scaled(kind, scale)
         if not templates:
             return {"label": "?", "confidence": 0.0, "margin": 0.0, "scores": {}}
-        max_w = max(template.shape[1] for _, template in templates)
-        max_h = max(template.shape[0] for _, template in templates)
         x = max(0, left)
         y = max(0, top)
         patch = image[y:min(image.shape[0], y + max_h + pad_y), x:min(image.shape[1], x + max_w + pad_x)]
@@ -205,18 +256,26 @@ class ScreenshotRecognizer:
             # 颜色忽略（除大小王），但玫红 rank 灰度化后对比度极低，
             # 需额外用「红色通道差分」提取玫红笔画，转成深色再匹配。
             gray = cv2.cvtColor(patch, cv2.COLOR_BGR2GRAY)
+            gray_std = float(np.std(gray)) if gray.size else 0.0
             b, g, r = cv2.split(patch.astype(np.int16))
             red_diff = (r - g).clip(0, 255).astype("uint8")
             red_mask = cv2.threshold(red_diff, 40, 255, cv2.THRESH_BINARY)[1]
-            # 玫红笔画图：红差分强的地方是深色（取反对齐黑色模板）
-            red_dark = cv2.bitwise_not(red_mask)
-            for label, template in templates:
-                s_gray = self._match(gray, template)
-                s_red = self._match(red_dark, template)
-                scores[label] = max(scores.get(label, -1.0), s_gray, s_red)
+            # 黑色牌面几乎没有玫红像素：跳过红通道匹配，省掉约一半 matchTemplate 调用。
+            use_red = int(np.count_nonzero(red_mask)) > 8
+            if use_red:
+                # 玫红笔画图：红差分强的地方是深色（取反对齐黑色模板）
+                red_dark = cv2.bitwise_not(red_mask)
+                red_std = float(np.std(red_dark))
+            for label, template, template_std in templates:
+                score = self._match(gray, template, gray_std, template_std)
+                if use_red:
+                    score = max(score, self._match(red_dark, template, red_std, template_std))
+                scores[label] = max(scores.get(label, -1.0), score)
         else:
-            for label, template in templates:
-                scores[label] = max(scores.get(label, -1.0), self._match(patch, template))
+            patch_std = float(np.std(patch)) if patch.size else 0.0
+            for label, template, template_std in templates:
+                scores[label] = max(scores.get(label, -1.0),
+                                    self._match(patch, template, patch_std, template_std))
         ordered = sorted(scores.items(), key=lambda item: item[1], reverse=True)
         best_label, best_score = ordered[0]
         second = next((score for label, score in ordered[1:] if label != best_label), -1.0)
@@ -284,45 +343,63 @@ class ScreenshotRecognizer:
         rank_top = settings["rank_top"]
         card_top = settings["card_top"]
         max_count = settings["max"]
-        counts = [fixed_count] if fixed_count else list(range(1, max_count + 1))
-        attempts = []
-        for count in counts:
-            if not count:
-                continue
-            if count == 1:
-                if w > full_width * 1.30:
+        def evaluate(counts: list[int]) -> list[tuple]:
+            attempts = []
+            for count in counts:
+                if not count:
                     continue
-                step = 0
-            else:
-                step = (w - full_width) / (count - 1)
-                if not min_step <= step <= full_width * 2.0:
-                    continue
-            detections = []
-            for index in range(count):
-                left = round(x + index * step)
-                rank = self._match_at(image, left, rank_top - 2, settings["rank_kind"], settings["rank_scale"], 7, 6)
-                if profile == "table" and self.templates.get("table_joker"):
-                    # 桌面小牌里的大小王没有标准角标，用整牌竖条模板逐个位置比对。
-                    joker = self._match_at(image, left, card_top + 1, "table_joker", 1.0, 5, 5)
-                    joker_label, joker_score = max(joker["scores"].items(), key=lambda item: item[1])
-                    if joker_score > 0.60 and joker_score > rank["confidence"] + 0.04:
-                        rank = {"label": joker_label, "confidence": joker_score,
-                                "margin": joker_score - rank["confidence"], "scores": joker["scores"]}
-                if index <= 3 and profile != "table":
-                    joker_scale = settings["joker_scale"]
-                    joker = self._match_at(image, left, card_top, "joker", joker_scale, 5, 5)
-                    red_width = max(15, min(round(28 * joker_scale), round(step) if count > 1 else round(28 * joker_scale)))
-                    red = self._is_red(image, left, card_top + 4, red_width, max(31, round(81 * joker_scale)), threshold=100)
-                    joker_label = "BJ" if red else "SJ"
-                    joker_score = joker["scores"].get(joker_label, -1)
-                    if joker_score > 0.28 and joker_score > rank["confidence"] + 0.03:
-                        rank = {"label": joker_label, "confidence": joker_score, "margin": joker_score - rank["confidence"], "scores": joker["scores"]}
-                detections.append({"left": left, **rank})
-            mean_score = float(np.mean([item["confidence"] for item in detections]))
-            count_adjustment = 0.0
-            if expected_count is not None:
-                count_adjustment = 0.16 if count == expected_count else -0.035 * abs(count - expected_count)
-            attempts.append((mean_score + count_adjustment, mean_score, count, step, detections))
+                if count == 1:
+                    if w > full_width * 1.30:
+                        continue
+                    step = 0
+                else:
+                    step = (w - full_width) / (count - 1)
+                    if not min_step <= step <= full_width * 2.0:
+                        continue
+                detections = []
+                for index in range(count):
+                    left = round(x + index * step)
+                    rank = self._match_at(image, left, rank_top - 2, settings["rank_kind"], settings["rank_scale"], 7, 6)
+                    if profile == "table" and self.templates.get("table_joker"):
+                        # 桌面小牌里的大小王没有标准角标，用整牌竖条模板逐个位置比对。
+                        joker = self._match_at(image, left, card_top + 1, "table_joker", 1.0, 5, 5)
+                        joker_label, joker_score = max(joker["scores"].items(), key=lambda item: item[1])
+                        if joker_score > 0.60 and joker_score > rank["confidence"] + 0.04:
+                            rank = {"label": joker_label, "confidence": joker_score,
+                                    "margin": joker_score - rank["confidence"], "scores": joker["scores"]}
+                    if index <= 3 and profile != "table":
+                        joker_scale = settings["joker_scale"]
+                        joker = self._match_at(image, left, card_top, "joker", joker_scale, 5, 5)
+                        red_width = max(15, min(round(28 * joker_scale), round(step) if count > 1 else round(28 * joker_scale)))
+                        red = self._is_red(image, left, card_top + 4, red_width, max(31, round(81 * joker_scale)), threshold=100)
+                        joker_label = "BJ" if red else "SJ"
+                        joker_score = joker["scores"].get(joker_label, -1)
+                        if joker_score > 0.28 and joker_score > rank["confidence"] + 0.03:
+                            rank = {"label": joker_label, "confidence": joker_score, "margin": joker_score - rank["confidence"], "scores": joker["scores"]}
+                    detections.append({"left": left, **rank})
+                mean_score = float(np.mean([item["confidence"] for item in detections]))
+                count_adjustment = 0.0
+                if expected_count is not None:
+                    count_adjustment = 0.16 if count == expected_count else -0.035 * abs(count - expected_count)
+                attempts.append((mean_score + count_adjustment, mean_score, count, step, detections))
+            return attempts
+
+        # 牌数识别已经给出张数时，先只按该张数尝试（1..20 全量搜索要慢 5 倍以上）；
+        # 只有该张数下平均置信度不足、或牌面本身不合法（如某点数超过 4 张）时才回退到全量搜索。
+        def acceptable(items: list[tuple]) -> bool:
+            if not items:
+                return False
+            _, mean_score, _, _, detections = max(items, key=lambda item: item[0])
+            return mean_score >= COUNT_FALLBACK_SCORE and not validate_card_set([item["label"] for item in detections])
+
+        if fixed_count:
+            attempts = evaluate([fixed_count])
+        elif expected_count is not None and 1 <= expected_count <= max_count:
+            attempts = evaluate([expected_count])
+            if not acceptable(attempts):
+                attempts += evaluate([count for count in range(1, max_count + 1) if count != expected_count])
+        else:
+            attempts = evaluate(list(range(1, max_count + 1)))
         if not attempts:
             return {"cards": [], "detail": [], "bbox": list(bbox), "confidence": 0.0, "count_margin": 0.0}
         attempts.sort(key=lambda item: item[0], reverse=True)
@@ -444,34 +521,17 @@ class ScreenshotRecognizer:
         # 多张层叠：用 table_rank 小牌模板 + 等间距 step
         return self._recognize_grid(image, bbox, "table")
 
-    def _count_glyphs(self, image: np.ndarray, seat: str) -> list[np.ndarray]:
-        x1, y1, x2, y2 = COUNT_ROIS[seat]
-        gray = cv2.cvtColor(image[y1:y2, x1:x2], cv2.COLOR_BGR2GRAY)
-        mask = (gray > 160).astype("uint8") * 255
-        contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        boxes = []
-        for contour in contours:
-            x, y, w, h = cv2.boundingRect(contour)
-            # 新数字为白色粗体，高度约 17~27px（底部自己牌数更小约 14~18px）
-            if 12 <= h <= 32 and 3 <= w <= 22 and y >= 1:
-                boxes.append((x, y, w, h))
-        # 数字都在同一基线上；卡牌图标/杂散元素偏下或偏上，按中位基线剔除。
-        if boxes:
-            baseline = float(np.median([box[1] for box in boxes]))
-            boxes = [box for box in boxes if abs(box[1] - baseline) <= 4]
-        boxes.sort()
-        return [mask[y:y + h, x:x + w] for x, y, w, h in boxes]
-
     def _recognize_count(self, image: np.ndarray, seat: str) -> dict:
-        glyphs = self._count_glyphs(image, seat)
+        glyphs = count_glyphs(image, seat)
         if not glyphs:
             return {"value": None, "confidence": 0.0, "digits": []}
         digits = []
         for glyph in glyphs:
             normalized = normalize_glyph(glyph)
+            patch_std = float(np.std(normalized))
             scores = []
-            for label, template in self.templates["digit"]:
-                score = self._match(normalized, template)
+            for label, template, template_std in self._digit_templates:
+                score = self._match(normalized, template, patch_std, template_std)
                 scores.append((label, score))
             scores.sort(key=lambda item: item[1], reverse=True)
             label, score = scores[0]
@@ -512,6 +572,29 @@ class ScreenshotRecognizer:
         # 后续可从「不出」提示条采集 status 模板。
         return -1.0
 
+    @staticmethod
+    def _region_key(image: np.ndarray, *rois: tuple[int, int, int, int]) -> str:
+        """按区域内容生成轻量指纹，用于连续帧之间复用未变化区域的识别结果。"""
+        digest = hashlib.blake2b(digest_size=12)
+        for x1, y1, x2, y2 in rois:
+            crop = image[max(0, y1):y2, max(0, x1):x2]
+            if crop.size == 0:
+                digest.update(b"empty")
+                continue
+            small = cv2.resize(crop, (48, 24), interpolation=cv2.INTER_AREA)
+            digest.update(np.ascontiguousarray(small).tobytes())
+            digest.update(repr((x1, y1, x2, y2)).encode())
+        return digest.hexdigest()
+
+    def _cached(self, key: str, region_hash: str, compute):
+        """同一实例连续识别时，区域内容未变则直接复用上次结果（实时监控只重算变化区域）。"""
+        hit = self._region_cache.get(key)
+        if hit is not None and hit[0] == region_hash:
+            return hit[1]
+        value = compute()
+        self._region_cache[key] = (region_hash, value)
+        return value
+
     def recognize(self, image: np.ndarray) -> dict:
         if image is None or image.size == 0:
             raise ValueError("截图无法读取")
@@ -531,7 +614,11 @@ class ScreenshotRecognizer:
         if float(np.mean(overlay_green)) > 0.15:
             uncertain("overlay", "检测到牌型表/帮助浮层遮挡画面，牌局信息可能不完整；本轮建议仅作保守参考，请关闭浮层后重新分析。", "high")
 
-        counts = {seat: self._recognize_count(normalized, seat) for seat in ("left", "right", "self")}
+        counts = {
+            seat: self._cached(f"count_{seat}", self._region_key(normalized, COUNT_ROIS[seat]),
+                               lambda seat=seat: self._recognize_count(normalized, seat))
+            for seat in ("left", "right", "self")
+        }
         count_values = {seat: result["value"] for seat, result in counts.items()}
         for seat, result in counts.items():
             if result["value"] is None or result["confidence"] < 0.42:
@@ -550,7 +637,9 @@ class ScreenshotRecognizer:
         if obscured:
             uncertain("hand_obscured", "检测到手牌被『不出』提示条遮挡，已按剩余牌数与可见角标重新定位；请核对识别框。", "medium")
         if hand_bbox:
-            hand = self._recognize_grid(normalized, hand_bbox, "hand", count_values["self"])
+            hand = self._cached(
+                "hand", self._region_key(normalized, HAND_ROI),
+                lambda: self._recognize_grid(normalized, hand_bbox, "hand", count_values["self"]))
         else:
             hand = {"cards": [], "detail": [], "confidence": 0.0}
             uncertain("hand", "未定位到你的手牌区域，请手动输入手牌。")
@@ -573,7 +662,9 @@ class ScreenshotRecognizer:
         if top_hidden:
             top = {"cards": [], "detail": [], "confidence": 1.0}
         elif top_bbox:
-            top = self._recognize_grid(normalized, top_bbox, "top", fixed_count=3)
+            top = self._cached(
+                "top", self._region_key(normalized, TOP_ROI),
+                lambda: self._recognize_grid(normalized, top_bbox, "top", fixed_count=3))
         else:
             top = {"cards": [], "detail": [], "confidence": 0.0}
             uncertain("top", "顶部三张底牌既未识别为明牌，也未明确识别为背面。", "low")
@@ -589,7 +680,9 @@ class ScreenshotRecognizer:
         owner = None
         if played_bbox:
             owner = "right" if played_bbox[1] < 500 else "self"
-            played_result = self._recognize_table(normalized, played_bbox)
+            played_result = self._cached(
+                "played", self._region_key(normalized, PLAY_ROIS["left"], PLAY_ROIS["self"]),
+                lambda: self._recognize_table(normalized, played_bbox))
             conf = played_result.get("confidence", 0.0)
             if conf < 0.55:
                 uncertain(f"played_{owner}", f"{SEAT_NAMES[owner]}出牌区识别置信度偏低（{conf:.2f}），出牌牌面仅供参考，请以画面为准。", "medium")
@@ -601,7 +694,7 @@ class ScreenshotRecognizer:
                     uncertain(f"played_{owner}", f"{SEAT_NAMES[owner]}出牌区未组成合法牌型，可能被遮挡或顺序识别有误。")
         for seat in ("left", "right", "self"):
             if seat == owner:
-                played[seat] = played_result
+                played[seat] = dict(played_result)
             else:
                 played[seat] = {"cards": [], "detail": [], "confidence": 0.0}
             pass_scores[seat] = self._recognize_pass(normalized, seat) if not played[seat]["cards"] else -1.0

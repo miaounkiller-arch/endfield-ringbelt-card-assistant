@@ -120,6 +120,7 @@ h3 { font-size: 14px; color: #d9e2d8; }
 .upload-icon { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 16px; color: #14200f; background: var(--accent); font-size: 30px; font-weight: 900; }
 .loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 12px; background: rgba(13, 19, 18, 0.78); backdrop-filter: blur(3px); }
 .loading[hidden] { display: none; }
+.sample-row[hidden] { display: none; }
 .loading span { width: 18px; height: 18px; border: 2px solid rgba(255,255,255,.22); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 

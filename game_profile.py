@@ -14,6 +14,8 @@ import json
 import os
 from pathlib import Path
 
+from atomic_io import atomic_write_text
+
 ROOT = Path(__file__).resolve().parent
 PROFILE_DIR = ROOT / "游戏配置"
 ACTIVE_FILE = PROFILE_DIR / "当前配置.txt"
@@ -94,7 +96,8 @@ def set_active(name: str) -> str:
     p = _find_config_file(name)
     if p is None:
         raise FileNotFoundError(f"未找到游戏配置：{name}")
-    ACTIVE_FILE.write_text(p.stem + "\n", encoding="utf-8")
+    ACTIVE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    atomic_write_text(ACTIVE_FILE, p.stem + "\n")
     global _cache
     _cache = None  # 配置切换后清缓存
     return p.stem

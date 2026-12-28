@@ -29,6 +29,8 @@ import sys
 import webbrowser
 from pathlib import Path
 
+import ollama_util
+
 ROOT = Path(__file__).resolve().parent
 RUNTIME_DIR = ROOT / "runtime"
 EMBEDDED_MARKER = "EMBEDDED.txt"
@@ -129,12 +131,7 @@ def find_free_port(preferred: int, host: str = "127.0.0.1", attempts: int = 20) 
 
 def normalize_ollama_url(raw: str | None) -> str:
     """把 OLLAMA_URL / OLLAMA_HOST 规范成 http(s)://host:port 形式（带默认值）。"""
-    value = (raw or "").strip()
-    if not value:
-        return DEFAULT_OLLAMA_URL
-    if "://" not in value:
-        value = "http://" + value
-    return value.rstrip("/")
+    return ollama_util.normalize_ollama_url(raw, DEFAULT_OLLAMA_URL)
 
 
 def _env_for_child() -> dict:

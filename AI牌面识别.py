@@ -21,6 +21,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+import ollama_util
 from game_profile import current as _game_profile
 
 DEFAULT_MODEL = "qwen2.5vl:7b"
@@ -29,12 +30,7 @@ DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434"
 
 def normalize_ollama_url(raw: str | None) -> str:
     """把 OLLAMA_URL / OLLAMA_HOST 规范成 http(s)://host:port 形式（带默认值）。"""
-    value = (raw or "").strip()
-    if not value:
-        return DEFAULT_OLLAMA_URL
-    if "://" not in value:
-        value = "http://" + value
-    return value.rstrip("/")
+    return ollama_util.normalize_ollama_url(raw, DEFAULT_OLLAMA_URL)
 
 
 OLLAMA_URL = normalize_ollama_url(os.environ.get("OLLAMA_URL") or os.environ.get("OLLAMA_HOST"))

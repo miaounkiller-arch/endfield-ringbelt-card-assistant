@@ -19,15 +19,22 @@ import cv2
 import numpy as np
 
 import bootstrap_templates as bt
+from atomic_io import atomic_write_bytes, atomic_write_text
 from image_io import imwrite
-from recognizer import HAND_ROI, PLAY_ROIS, TOP_ROI, ScreenshotRecognizer, align_to_reference, white_card_span
+from recognizer import (HAND_ROI, PLAY_ROIS, TEMPLATE_DIR as _PROFILE_TEMPLATE_DIR, TOP_ROI,
+                        ScreenshotRecognizer, align_to_reference, count_glyphs, normalize_glyph,
+                        white_card_span)
 from rules import VALUE
 
 ROOT = Path(__file__).resolve().parent
 CALIBRATION = ROOT / "calibration"
-TEMPLATE_DIR = ROOT / "assets" / "templates"
-MANIFEST = TEMPLATE_DIR / "manifest.json"
+# 模板目录跟随当前游戏配置（与识别器读同一个目录），不再硬编码默认游戏。
+TEMPLATE_DIR = _PROFILE_TEMPLATE_DIR
 ANNOTATIONS = CALIBRATION / "annotations.json"
+
+
+def _manifest_path() -> Path:
+    return TEMPLATE_DIR / "manifest.json"
 
 SUIT_CHARS = {
     "♠": "S", "♥": "H", "♣": "C", "♦": "D",
@@ -176,9 +183,10 @@ def annotation_cases() -> list[dict]:
 
 
 def template_count() -> int:
-    if not MANIFEST.is_file():
+    manifest_path = _manifest_path()
+    if not manifest_path.is_file():
         return 0
-    return len(json.loads(MANIFEST.read_text(encoding="utf-8")))
+    return len(json.loads(manifest_path.read_text(encoding="utf-8")))
 
 
 def locate_regions(image: np.ndarray, truth: dict, recognizer=None):
@@ -229,7 +237,8 @@ def import_calibration(image: np.ndarray, truth_payload: dict, *,
 
     CALIBRATION.mkdir(parents=True, exist_ok=True)
     TEMPLATE_DIR.mkdir(parents=True, exist_ok=True)
-    manifest = json.loads(MANIFEST.read_text(encoding="utf-8")) if MANIFEST.is_file() else []
+    manifest_path = _manifest_path()
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.is_file() else []
     before = len(manifest)
 
     regions = {}
@@ -263,7 +272,7 @@ def import_calibration(image: np.ndarray, truth_payload: dict, *,
     digit_added = 0
     digit_detail = {}
     for seat, value in truth["counts"].items():
-        glyphs = bt.count_glyphs(normalized, seat)
+        glyphs = count_glyphs(normalized, seat)
         expected = str(value)
         digit_detail[seat] = {"expected": value, "glyphs": len(glyphs)}
         if len(glyphs) != len(expected):
@@ -273,7 +282,7 @@ def import_calibration(image: np.ndarray, truth_payload: dict, *,
             continue
         for index, (glyph, label) in enumerate(zip(glyphs, expected)):
             name = f"digit_{label}_{source}_{seat}_{index}.png"
-            imwrite(str(bt.OUT / name), bt.normalize_glyph(glyph))
+            imwrite(str(TEMPLATE_DIR / name), normalize_glyph(glyph))
             manifest.append({"file": name, "kind": "digit", "label": label, "source": source})
             digit_added += 1
         digit_detail[seat]["templates"] = len(expected)
@@ -287,11 +296,11 @@ def import_calibration(image: np.ndarray, truth_payload: dict, *,
     image_path = CALIBRATION / f"{source}{suffix}"
     if raw_bytes:
         # 保存原始字节，保证评估集与模板来源像素完全一致（避免二次压缩）。
-        image_path.write_bytes(raw_bytes)
+        atomic_write_bytes(image_path, raw_bytes)
     else:
         imwrite(str(image_path), image, [cv2.IMWRITE_JPEG_QUALITY, 95])
 
-    MANIFEST.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    atomic_write_text(manifest_path, json.dumps(manifest, ensure_ascii=False, indent=2))
     record = {
         "name": source, "path": f"calibration/{source}{suffix}", "source": "user",
         "created_at": datetime.now().isoformat(timespec="seconds"),
@@ -308,11 +317,16 @@ def import_calibration(image: np.ndarray, truth_payload: dict, *,
         "templates_added": len(manifest) - before,
     }
     records.append(record)
-    ANNOTATIONS.write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding="utf-8")
+    atomic_write_text(ANNOTATIONS, json.dumps(records, ensure_ascii=False, indent=2))
+
+    try:
+        image_rel = str(image_path.relative_to(ROOT))
+    except ValueError:
+        image_rel = str(image_path)
 
     return {
         "name": source,
-        "image": str(image_path.relative_to(ROOT)),
+        "image": image_rel,
         "templates_added": len(manifest) - before,
         "digit_templates_added": digit_added,
         "total_templates": len(manifest),
