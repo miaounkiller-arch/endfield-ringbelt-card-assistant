@@ -1,5 +1,6 @@
 """本次优化的回归测试：性能路径、监控线程、HTTP 加固、配置工具校验、评估脚本与校准集成。"""
 import importlib
+import http.client
 import json
 import sys
 import tempfile
@@ -24,7 +25,7 @@ import local_http  # noqa: E402
 import window_capture as wc  # noqa: E402
 from advisor import advise  # noqa: E402
 from image_io import imread  # noqa: E402
-from rules import parse_cards  # noqa: E402
+from rules import classify, generate_moves, parse_cards  # noqa: E402
 
 
 class FrameFitTests(unittest.TestCase):
@@ -53,12 +54,51 @@ class MonitorThreadTests(unittest.TestCase):
             monitor.stop()
             monitor.start({"hwnd": wc.DEMO_HWND, "interval": 0.4})
             time.sleep(0.1)
-            alive = [t for t in threading.enumerate() if t.name == "ddz-monitor"]
-            self.assertEqual(len(alive), 1, "stop 后立刻 start 不应出现两个采集线程")
+            names = [t.name for t in threading.enumerate() if t.name in ("ddz-monitor", "ddz-analyze")]
+            self.assertEqual(sorted(names), ["ddz-analyze", "ddz-monitor"], "stop 后立刻 start 不应出现重复线程")
         finally:
             monitor.stop()
         time.sleep(0.1)
-        self.assertEqual([t for t in threading.enumerate() if t.name == "ddz-monitor"], [])
+        self.assertEqual([t for t in threading.enumerate() if t.name in ("ddz-monitor", "ddz-analyze")], [])
+
+    def test_capture_is_not_blocked_by_slow_analysis(self):
+        """识别线程被慢帧卡住时，采集线程仍按节拍推进（旧实现会一起被卡住）。"""
+        from monitor import WindowMonitor
+
+        entered = threading.Event()
+        release = threading.Event()
+
+        def slow_analyzer(frame):
+            entered.set()
+            release.wait(timeout=5)
+            return {"state": {}, "uncertainties": []}
+
+        monitor = WindowMonitor(slow_analyzer)
+        try:
+            monitor.start({"hwnd": wc.DEMO_HWND, "interval": 0.4})
+            self.assertTrue(entered.wait(timeout=3), "识别线程应开始处理第一帧")
+            deadline = time.time() + 2.5
+            while monitor.status()["frames"] < 3 and time.time() < deadline:
+                time.sleep(0.05)
+            self.assertGreaterEqual(monitor.status()["frames"], 3, "识别阻塞期间采集应继续进行")
+            self.assertEqual(monitor.status()["analyses"], 0)
+            release.set()
+            deadline = time.time() + 3
+            while monitor.status()["analyses"] < 1 and time.time() < deadline:
+                time.sleep(0.05)
+            self.assertGreaterEqual(monitor.status()["analyses"], 1)
+        finally:
+            release.set()
+            monitor.stop()
+
+    def test_status_since_omits_unchanged_result(self):
+        from monitor import WindowMonitor
+
+        monitor = WindowMonitor(lambda frame: {"state": {}, "uncertainties": []})
+        full = monitor.status()
+        self.assertIn("result", full)
+        self.assertNotIn("result", monitor.status(since=monitor.seq))
+        self.assertIn("result", monitor.status(since=monitor.seq + 1))
 
 
 class LocalHttpGuardTests(unittest.TestCase):
@@ -270,6 +310,127 @@ class AtomicIoTests(unittest.TestCase):
             self.assertEqual(target.read_text(encoding="utf-8"), '{"ok": true}')
             leftovers = [p.name for p in target.parent.iterdir() if p.name != "data.json"]
             self.assertEqual(leftovers, [])
+
+
+class BiddingStageTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from recognizer import ScreenshotRecognizer
+
+        cls.recognizer = ScreenshotRecognizer()
+
+    def test_bidding_frame_detected(self):
+        """cal0：顶部三张底牌仍为背面且无地主徽章 → 夺权阶段。"""
+        result = self.recognizer.recognize(imread(str(ROOT / "calibration" / "cal0_20s.jpg")))
+        state = result["state"]
+        self.assertTrue(state["top_hidden"])
+        self.assertEqual(state["stage"], "bidding")
+        self.assertEqual(state["landlord"], "unknown")
+        self.assertNotIn("landlord", [item["field"] for item in result["uncertainties"]])
+
+    def test_play_frames_stay_play_stage(self):
+        for name in ("cal1_120s.jpg", "cal2_82s.jpg", "cal4_175s.jpg"):
+            state = self.recognizer.recognize(imread(str(ROOT / "calibration" / name)))["state"]
+            self.assertEqual(state["stage"], "play", name)
+
+    def test_bid_advice_respects_uncertainty(self):
+        hand = parse_cards("3 4 5 6 7")
+        confident = advise(hand, "unknown", None, "none", {}, "bidding")
+        self.assertIn(confident["recommended"]["action"], ("bid", "bid_cautious", "skip_bid"))
+        self.assertIsNone(confident["conditional_recommendation"])
+        unsure = advise(hand, "unknown", None, "none", {}, "bidding", True, True, ["手牌识别不确定"])
+        self.assertEqual(unsure["recommended"]["action"], "review")
+        self.assertIn(unsure["conditional_recommendation"]["action"], ("bid", "bid_cautious", "skip_bid"))
+        self.assertIn("手牌识别不确定", unsure["risks"])
+
+
+class AirplaneRuleTests(unittest.TestCase):
+    def test_quad_can_be_split_into_airplane_body(self):
+        move = classify(["3"] * 4 + ["4"] * 3 + ["5"])
+        self.assertIsNotNone(move)
+        self.assertEqual((move.kind, move.main, move.chain), ("airplane_single", 4, 2))
+        self.assertIsNone(classify(["4"] * 4 + ["5"] * 3 + ["5"] * 2))  # 张数对不上任何飞机牌型
+
+    def test_generated_moves_are_all_classifiable(self):
+        hand = parse_cards("3 3 3 3 4 4 4 5 6")
+        moves = generate_moves(hand)
+        self.assertTrue(any(m.kind == "airplane_single" and len(m.cards) == 8 for m in moves))
+        for move in moves:
+            self.assertIsNotNone(classify(move.cards), move.cards)
+
+
+class AssistantApiGuardTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from app import Handler
+
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        cls.port = cls.server.server_address[1]
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+
+    def _request(self, path, payload=None, headers=None):
+        data = json.dumps(payload).encode("utf-8") if payload is not None else None
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{self.port}{path}", data=data,
+            headers={"Content-Type": "application/json", **(headers or {})})
+        try:
+            with urllib.request.urlopen(request, timeout=15) as response:
+                return response.status, json.loads(response.read())
+        except urllib.error.HTTPError as error:
+            body = error.read()
+            try:
+                return error.code, json.loads(body)
+            except ValueError:
+                return error.code, {}
+
+    def test_samples_endpoint_lists_available_files(self):
+        from app import available_samples
+
+        status, data = self._request("/api/samples")
+        self.assertEqual(status, 200)
+        self.assertEqual(data["samples"], available_samples())
+        for number in data["samples"]:
+            self.assertTrue((ROOT / "samples" / f"sample{number}.png").is_file())
+
+    def test_cross_site_and_wrong_content_type_rejected(self):
+        self.assertEqual(self._request("/api/monitor/stop", {}, headers={"Content-Type": "text/plain"})[0], 403)
+        self.assertEqual(self._request("/api/monitor/stop", {}, headers={"Origin": "http://evil.example"})[0], 403)
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{self.port}/api/monitor/status", headers={"Host": "evil.example"})
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            urllib.request.urlopen(request, timeout=10)
+        self.assertEqual(ctx.exception.code, 403)
+
+    def test_static_path_traversal_forbidden(self):
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        try:
+            connection.request("GET", "/../app.py")
+            response = connection.getresponse()
+            response.read()
+            self.assertEqual(response.status, 403)
+        finally:
+            connection.close()
+
+    def test_bad_analyze_payload_returns_400(self):
+        status, data = self._request("/api/analyze", {"image": "data:image/png;base64,AAAA"})
+        self.assertEqual(status, 400)
+        self.assertIn("error", data)
+
+    def test_reanalyze_manual_state(self):
+        payload = {"state": {
+            "hand_text": "3 4 5 6 7", "left_text": "", "self_text": "", "right_text": "",
+            "count_left": "10", "count_right": "10", "count_self": "5",
+            "landlord": "self", "target_seat": "none", "stage": "play", "own_turn": True,
+        }}
+        status, data = self._request("/api/reanalyze", payload)
+        self.assertEqual(status, 200)
+        self.assertEqual(data["state"]["hand"], ["3", "4", "5", "6", "7"])
+        self.assertEqual(data["state"]["advice"]["recommended"]["action"], "play")
 
 
 class EvaluateScriptTests(unittest.TestCase):

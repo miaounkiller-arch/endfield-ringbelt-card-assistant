@@ -4,7 +4,6 @@ from collections import defaultdict
 from pathlib import Path
 import hashlib
 import json
-import math
 
 import cv2
 import numpy as np
@@ -18,7 +17,6 @@ from image_io import imread
 _PROFILE = _game_profile()
 
 # 校准画幅（参考分辨率），整帧铺满无黑边时直接等比缩放到该尺寸。
-REFERENCE_CONTENT_BBOX = (0.0, 0.0, float(_PROFILE["reference"]["w"]), float(_PROFILE["reference"]["h"]))
 REFERENCE_W, REFERENCE_H = int(_PROFILE["reference"]["w"]), int(_PROFILE["reference"]["h"])
 
 ROOT = Path(__file__).resolve().parent
@@ -310,7 +308,7 @@ class ScreenshotRecognizer:
         red = (r > 140) & (r > g * 1.38) & (r > b * 1.10)
         return int(np.count_nonzero(red)) >= threshold
 
-    def _detect_suit(self, image: np.ndarray, left: int, card_top: int, kind: str, scale: float, delta: int, color_width: int | None = None) -> tuple[str, float]:
+    def _detect_suit(self, image: np.ndarray, left: int, card_top: int, kind: str, scale: float, delta: int) -> tuple[str, float]:
         suit_left = round(left - 1)
         suit_top = round(card_top + delta - 4)
         result = self._match_at(image, suit_left, suit_top, kind, scale, 10, 10)
@@ -415,8 +413,7 @@ class ScreenshotRecognizer:
                 text = DISPLAY[rank]
                 red = rank == "BJ"
             else:
-                visible_width = max(18, round(step) - 5) if index < count - 1 else full_width
-                suit, suit_confidence = self._detect_suit(image, detection["left"], card_top, settings["suit_kind"], settings["suit_scale"], settings["suit_delta"], visible_width)
+                suit, suit_confidence = self._detect_suit(image, detection["left"], card_top, settings["suit_kind"], settings["suit_scale"], settings["suit_delta"])
                 red = suit in ("H", "D")
                 text = f"{rank}{SUIT_DISPLAY.get(suit, '?')}"
             confidence = float(max(0, min(1, detection["confidence"])))
@@ -444,49 +441,6 @@ class ScreenshotRecognizer:
             "confidence": round(mean_score, 3),
             "count_margin": round(best[0] - second_score, 3),
             "detected_count": count,
-        }
-
-    def _recognize_table_projection(self, image: np.ndarray, bbox: tuple[int, int, int, int]) -> dict:
-        """出牌区识别：用 rank 列投影峰值定位每张牌，再逐个匹配 table_rank 模板。
-
-        出牌区是扇形/不等距排列（非等间距层叠），等间距 step 会失效；
-        这里用 rank 区的深色列投影找峰值，逐个峰值处匹配 rank，稳健得多。
-        """
-        x, y, w, h = bbox
-        gray = cv2.cvtColor(image[y:y + min(h, 45), x:x + w], cv2.COLOR_BGR2GRAY)
-        dark = (gray < 130).astype("uint8")
-        colsum = dark.sum(axis=0)
-        colsum = np.convolve(colsum, np.ones(4) / 4, mode="same")
-        # 找局部峰值（rank 中心）
-        peaks = []
-        for i in range(3, len(colsum) - 3):
-            if colsum[i] >= colsum[i - 3:i + 4].max() and colsum[i] > 10:
-                if not peaks or i - peaks[-1] >= 18:
-                    peaks.append(i)
-        if not peaks:
-            return {"cards": [], "detail": [], "bbox": list(bbox), "confidence": 0.0}
-        detections = []
-        for px in peaks:
-            left = x + px - 12  # rank 中心左移取窗口
-            rank = self._match_at(image, max(0, left), y, "table_rank", 1.0, 6, 5)
-            detections.append({"left": left, **rank})
-        cards = [d["label"] for d in detections]
-        details = []
-        for detection in detections:
-            rank = detection["label"]
-            confidence = float(max(0, min(1, detection["confidence"])))
-            details.append({
-                "rank": rank, "suit": "?", "text": rank,
-                "confidence": round(confidence, 3),
-                "margin": round(float(detection["margin"]), 3),
-                "suit_confidence": 0.0, "red": False,
-                "uncertain": confidence < 0.48 or detection["margin"] < 0.045,
-            })
-        mean_score = float(np.mean([d["confidence"] for d in detections])) if detections else 0.0
-        return {
-            "cards": cards, "detail": details, "bbox": list(bbox),
-            "confidence": round(mean_score, 3), "count_margin": 0.0,
-            "detected_count": len(cards),
         }
 
     def _recognize_table(self, image: np.ndarray, bbox: tuple[int, int, int, int]) -> dict:
@@ -562,9 +516,12 @@ class ScreenshotRecognizer:
         seat = max(scores, key=scores.get)
         return (seat if scores[seat] > 300 else "unknown"), scores
 
-    def _recognize_stage(self, image: np.ndarray) -> tuple[str, bool, float]:
-        # 新画面阶段判定简化：按钮/倒计时样式与旧版不同，绿黄检测已失效。
-        # 默认按「出牌阶段」处理（视频主体即出牌），叫分阶段极短且不影响核心识别。
+    def _recognize_stage(self, image: np.ndarray, top_hidden: bool = False,
+                         landlord: str = "unknown") -> tuple[str, bool, float]:
+        # 夺权阶段：顶部三张底牌仍为背面、且场上尚未出现地主徽章；底牌翻开即进入出牌阶段。
+        # 仍无法判定「是否轮到自己」（出牌按钮样式未做模板），own_turn 恒为 True。
+        if top_hidden and landlord == "unknown":
+            return "bidding", True, 0.8
         return "play", True, 1.0
 
     def _recognize_pass(self, image: np.ndarray, seat: str) -> float:
@@ -702,7 +659,7 @@ class ScreenshotRecognizer:
             played[seat]["pass_confidence"] = round(pass_scores[seat], 3)
 
         landlord, landlord_scores = self._recognize_landlord(normalized)
-        stage, own_turn, stage_confidence = self._recognize_stage(normalized)
+        stage, own_turn, stage_confidence = self._recognize_stage(normalized, top_hidden=top_hidden, landlord=landlord)
         if stage != "bidding" and landlord == "unknown":
             uncertain("landlord", "未识别到绿色地主图标，请选择地主身份。")
 

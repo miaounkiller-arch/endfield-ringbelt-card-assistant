@@ -7,7 +7,7 @@ import mimetypes
 import threading
 from pathlib import Path
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 import webbrowser
 
 import cv2
@@ -226,6 +226,8 @@ class Handler(BaseHTTPRequestHandler):
         reason = local_http.rejection(method, self.headers, self.server.server_address[0])
         if reason is None:
             return False
+        local_http.drain_body(self)
+        self.close_connection = True
         self._send(403, reason.encode("utf-8"), "text/plain; charset=utf-8")
         return True
 
@@ -248,7 +250,13 @@ class Handler(BaseHTTPRequestHandler):
                              "message": info["message"]})
             return
         if path == "/api/monitor/status":
-            self._send_json(MONITOR.status())
+            # since=客户端已有序号：序号没变时服务端不再重复下发完整识别结果
+            raw_since = parse_qs(urlparse(self.path).query).get("since", [""])[0]
+            try:
+                since = int(raw_since) if raw_since != "" else None
+            except ValueError:
+                since = None
+            self._send_json(MONITOR.status(since=since))
             return
         if path == "/api/calibrate/status":
             self._send_json(calibration_service.status())
