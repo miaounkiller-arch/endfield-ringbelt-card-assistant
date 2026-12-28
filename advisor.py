@@ -233,8 +233,20 @@ def advise(
                 score -= _structure_turns(remaining) * 7.0
                 if not remaining:
                     score += 1000
-                if move.kind in ("single", "pair") and len(hand) > 8 and move.main >= VALUE["A"]:
-                    score -= 12
+                if min_opponent == 1 and move.kind == "single":
+                    # 对手只剩 1 张：领单张几乎必被对方用最后一张压死，必须按「越大越安全」评分
+                    # （并把 2/王的控制牌惩罚加回来——此时正该用它们领出；也不扣「留大牌」的常规惩罚）。
+                    high_cards = sum(1 for card in move.cards if VALUE[card] >= VALUE["2"])
+                    score += move.main * 3.0 - low_bonus + high_cards * 4
+                else:
+                    if move.kind in ("single", "pair") and len(hand) > 8 and move.main >= VALUE["A"]:
+                        score -= 12
+                    if min_opponent == 1 and len(move.cards) >= 2 and move.kind not in ("bomb", "rocket"):
+                        # 多张组合对方一张牌接不了，优先考虑
+                        score += 6.0
+                    elif min_opponent == 2 and move.kind == "pair":
+                        # 对手只剩 2 张：领对子可能被更大的对子直接走掉，优先拆成单张
+                        score -= 18.0
                 scored.append((score, move, notes))
             scored.sort(key=lambda item: item[0], reverse=True)
             best_score, best, best_notes = scored[0]

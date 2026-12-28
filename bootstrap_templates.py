@@ -201,12 +201,14 @@ TOP_TRUTH = {
 HAND_TRUTH = {
     # 各帧手牌真值（从左到右），层叠牌按露出顺序
     "cal1_120s.jpg": ["BJ", "SJ", "2S", "AS", "KC", "QH", "QC", "JH", "JD", "10H", "9H", "8D", "6H", "5C"],
-    "cal3_55s.jpg": ["2S", "AS", "KC", "QH", "QC", "JH", "JD", "10H", "9H", "8C", "8D", "7D", "6H", "6D", "5C", "5D", "4H", "3C"],
+    "cal0_20s.jpg": ["BJ", "SJ", "2S", "KC", "JH", "JD", "10H", "9H", "8C", "8D", "7D", "6H", "6D", "5C", "5D", "4H", "3C"],
+    "cal3_55s.jpg": ["BJ", "SJ", "2S", "AS", "KC", "QH", "QC", "JH", "JD", "10H", "9H", "8C", "8D", "7D", "6H", "6D", "5C", "5D", "4H", "3C"],
     "cal4_175s.jpg": ["BJ", "SJ", "2S", "AS", "KS", "QH", "QC", "JS", "10D", "9H", "8H", "6H"],
     "cal5_232s.jpg": ["BJ", "SJ", "2S", "QH"],
 }
 
 COUNTS_TRUTH = {
+    "cal0_20s.jpg": {"left": 17, "right": 17, "self": 17},
     "cal1_120s.jpg": {"left": 17, "right": 11, "self": 14},
     "cal4_175s.jpg": {"left": 17, "right": 9, "self": 12},
     "cal5_232s.jpg": {"left": 17, "right": 9, "self": 4},

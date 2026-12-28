@@ -46,8 +46,10 @@ UPSTREAM_ORDER = ("right", "left")
 CLOCKWISE_TEXT = "你 → 左家 → 右家 → 你"
 
 # 已按牌数识别结果尝试过「该张数」后，平均置信度低于该值、或牌面不合法（同一点数超过 4 张等）
-# 就回退到 1..max 全量搜索，避免牌数识别偶发错误时把真正的手牌张数漏掉。
+# 就回退到全量搜索，避免牌数识别偶发错误时把真正的手牌张数漏掉。
 COUNT_FALLBACK_SCORE = 0.70
+# 回退搜索时，某个张数达到该置信度且牌面合法就直接采用，不再继续尝试其余张数。
+COUNT_FALLBACK_ACCEPT = 0.85
 
 
 def infer_target_seat(played_cards: dict, passed: dict) -> tuple[str, str, float]:
@@ -372,7 +374,9 @@ class ScreenshotRecognizer:
                         red = self._is_red(image, left, card_top + 4, red_width, max(31, round(81 * joker_scale)), threshold=100)
                         joker_label = "BJ" if red else "SJ"
                         joker_score = joker["scores"].get(joker_label, -1)
-                        if joker_score > 0.28 and joker_score > rank["confidence"] + 0.03:
+                        # 近乎精确命中王模板时直接判王：宽手牌 ROI 下 rank 模板偶尔也会给王牌打出 0.95+ 的误匹配，
+                        # 仅靠 +0.03 的领先阈值会压不住。
+                        if joker_score > 0.28 and (joker_score > rank["confidence"] + 0.03 or joker_score >= 0.85):
                             rank = {"label": joker_label, "confidence": joker_score, "margin": joker_score - rank["confidence"], "scores": joker["scores"]}
                     detections.append({"left": left, **rank})
                 mean_score = float(np.mean([item["confidence"] for item in detections]))
@@ -395,7 +399,17 @@ class ScreenshotRecognizer:
         elif expected_count is not None and 1 <= expected_count <= max_count:
             attempts = evaluate([expected_count])
             if not acceptable(attempts):
-                attempts += evaluate([count for count in range(1, max_count + 1) if count != expected_count])
+                # 从期望张数向两侧由近到远尝试；某个张数置信度足够高且牌面合法就提前停止，
+                # 不必把 1..max 全部算完。
+                for delta in range(1, max_count):
+                    nearby = [count for count in (expected_count - delta, expected_count + delta)
+                              if 1 <= count <= max_count]
+                    got = evaluate(nearby)
+                    attempts += got
+                    if any(attempt[1] >= COUNT_FALLBACK_ACCEPT
+                           and not validate_card_set([item["label"] for item in attempt[4]])
+                           for attempt in got):
+                        break
         else:
             attempts = evaluate(list(range(1, max_count + 1)))
         if not attempts:
