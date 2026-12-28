@@ -14,6 +14,7 @@ import cv2
 import numpy as np
 
 import calibration_service
+import local_http
 import window_capture
 from advisor import advise
 from image_io import imread
@@ -30,6 +31,35 @@ MAX_BODY = 25 * 1024 * 1024
 ANALYZE_LOCK = threading.Lock()  # 监控线程与手动请求共用识别器缓存
 # 手动导入/示例画面的最后一次分析结果，供「显示识别框」在未启动监控时核对。
 LAST_MANUAL: dict = {"frame": None, "result": None}
+LAST_MANUAL_LOCK = threading.Lock()
+SAMPLE_NUMBERS = (1, 2, 3, 4)
+
+
+def available_samples() -> list[int]:
+    """实际存在的示例截图编号（samples/ 不入库，源码目录里可能一张都没有）。"""
+    return [number for number in SAMPLE_NUMBERS if (SAMPLES / f"sample{number}.png").is_file()]
+
+
+def remember_manual(frame: np.ndarray | None, result: dict) -> None:
+    with LAST_MANUAL_LOCK:
+        LAST_MANUAL["frame"] = frame.copy() if frame is not None else None
+        LAST_MANUAL["result"] = result
+
+
+def manual_snapshot() -> tuple:
+    with LAST_MANUAL_LOCK:
+        return LAST_MANUAL["frame"], LAST_MANUAL["result"]
+
+
+def decode_image_data(image_data: str) -> tuple[np.ndarray, bytes]:
+    """解析前端传来的 data URL / 裸 base64 图片，返回 (BGR 画面, 原始字节)。"""
+    if "," in image_data:
+        image_data = image_data.split(",", 1)[1]
+    raw = base64.b64decode(image_data, validate=True)
+    image = cv2.imdecode(np.frombuffer(raw, dtype=np.uint8), cv2.IMREAD_COLOR)
+    if image is None:
+        raise ValueError("无法解析这张截图，请使用 PNG/JPEG/WebP 格式。")
+    return image, raw
 
 
 def json_bytes(data: dict, status: int = 200) -> tuple[int, bytes, str]:
@@ -176,6 +206,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         self.wfile.write(body)
 
@@ -190,10 +221,23 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError("截图过大，请控制在 25MB 以内。")
         return json.loads(self.rfile.read(length).decode("utf-8"))
 
+    def _reject_foreign(self, method: str) -> bool:
+        """拒绝非本地 Host / 跨站 POST（防 DNS rebinding 与跨站盲发）。"""
+        reason = local_http.rejection(method, self.headers, self.server.server_address[0])
+        if reason is None:
+            return False
+        self._send(403, reason.encode("utf-8"), "text/plain; charset=utf-8")
+        return True
+
     def do_GET(self) -> None:
+        if self._reject_foreign("GET"):
+            return
         path = urlparse(self.path).path
         if path == "/":
             path = "/index.html"
+        if path == "/api/samples":
+            self._send_json({"samples": available_samples()})
+            return
         if path == "/api/windows":
             info = window_capture.platform_info()
             self._send_json({"windows": window_capture.list_windows(),
@@ -222,7 +266,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/monitor/overlay":
             raw, result = MONITOR.overlay_source()
             if raw is None or result is None:
-                raw, result = LAST_MANUAL["frame"], LAST_MANUAL["result"]
+                raw, result = manual_snapshot()
             if raw is None or result is None:
                 self._send(404, b"Not found", "text/plain; charset=utf-8")
             else:
@@ -257,6 +301,8 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, file_path.read_bytes(), content_type)
 
     def do_POST(self) -> None:
+        if self._reject_foreign("POST"):
+            return
         path = urlparse(self.path).path
         try:
             payload = self._read_json()
@@ -273,44 +319,33 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(MONITOR.force())
                 return
             if path == "/api/analyze":
-                image_data = payload.get("image", "")
-                if "," in image_data:
-                    image_data = image_data.split(",", 1)[1]
-                raw = base64.b64decode(image_data, validate=True)
-                image = cv2.imdecode(np.frombuffer(raw, dtype=np.uint8), cv2.IMREAD_COLOR)
-                if image is None:
-                    raise ValueError("无法解析这张截图，请使用 PNG/JPEG/WebP 格式。")
+                image, _raw = decode_image_data(payload.get("image", ""))
                 result = analyze_image(image)
-                LAST_MANUAL.update(frame=image.copy(), result=result)
+                remember_manual(image, result)
                 self._send_json(result)
                 return
             if path == "/api/sample":
                 number = int(payload.get("sample", 0))
                 file_path = SAMPLES / f"sample{number}.png"
-                if number not in (1, 2, 3, 4) or not file_path.is_file():
+                if number not in SAMPLE_NUMBERS or not file_path.is_file():
                     raise ValueError("示例截图不存在。")
                 image = imread(str(file_path), cv2.IMREAD_COLOR)
                 result = analyze_image(image)
-                LAST_MANUAL.update(frame=image.copy(), result=result)
+                remember_manual(image, result)
                 self._send_json(result)
                 return
             if path == "/api/calibrate/import":
-                image_data = payload.get("image", "")
-                if "," in image_data:
-                    image_data = image_data.split(",", 1)[1]
-                raw = base64.b64decode(image_data, validate=True)
-                image = cv2.imdecode(np.frombuffer(raw, dtype=np.uint8), cv2.IMREAD_COLOR)
-                if image is None:
-                    raise ValueError("无法解析这张截图，请使用 PNG/JPEG/WebP 格式。")
+                image, raw = decode_image_data(payload.get("image", ""))
                 truth = calibration_service.parse_truth(payload.get("truth", {}))
                 before = analyze_image(image)
                 summary = calibration_service.import_calibration(
                     image, payload.get("truth", {}), raw_bytes=raw)
                 # 模板库已扩展，重建识别器使新模板立即生效（analyze_image 查的是模块全局）。
                 global RECOGNIZER
-                RECOGNIZER = ScreenshotRecognizer()
+                with ANALYZE_LOCK:
+                    RECOGNIZER = ScreenshotRecognizer()
                 after = analyze_image(image)
-                LAST_MANUAL.update(frame=image.copy(), result=after)
+                remember_manual(image, after)
                 self._send_json({
                     "summary": summary,
                     "before": recognized_snapshot(before),
@@ -326,7 +361,8 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("缺少校正后的牌局状态。")
                 state["advice"] = build_advice(state, errors, any(error["severity"] == "high" for error in errors))
                 result = {"state": state, "uncertainties": errors, "diagnostics": {"manual": True}}
-                LAST_MANUAL["result"] = result
+                with LAST_MANUAL_LOCK:
+                    LAST_MANUAL["result"] = result
                 COMMENTS.request(state, state["advice"], force=True)
                 self._send_json(result)
                 return
@@ -338,7 +374,7 @@ class Handler(BaseHTTPRequestHandler):
                 ))
                 return
             if path == "/api/llm-comment/refresh":
-                cached = LAST_MANUAL.get("result") or MONITOR.status().get("result") or {}
+                cached = manual_snapshot()[1] or MONITOR.status().get("result") or {}
                 cached_state = cached.get("state") or {}
                 cached_advice = cached_state.get("advice") or {}
                 COMMENTS.request(cached_state, cached_advice, force=True)
@@ -360,6 +396,8 @@ def main() -> None:
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     url = f"http://{args.host}:{args.port}"
     print(f"环带斗牌牌局助手已启动：{url}")
+    if args.host not in ("127.0.0.1", "localhost", "::1"):
+        print(f"警告：正在监听非回环地址 {args.host}，局域网内其它设备也能访问本工具（含写入模板/校准文件的接口）。")
     print("截图只在本机内存中处理，不会上传。")
     if not args.no_browser:
         webbrowser.open(url)

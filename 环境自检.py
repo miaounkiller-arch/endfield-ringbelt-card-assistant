@@ -86,11 +86,44 @@ def check_dependencies() -> dict:
                  "之后用 start.bat / sh start.sh 启动即可。")
 
 
+def _active_profile() -> tuple[str, Path, dict | None, str]:
+    """解析当前生效的游戏配置：返回 (配置名, 配置文件路径, 数据或 None, 解析错误信息)。"""
+    profile_dir = ROOT / "游戏配置"
+    active = "明日方舟终末地环带斗牌"
+    active_file = profile_dir / "当前配置.txt"
+    if active_file.is_file():
+        try:
+            value = active_file.read_text(encoding="utf-8").strip()
+            if value:
+                active = value[:-5] if value.endswith(".json") else value
+        except OSError:
+            pass
+    env_profile = os.environ.get("DOUDIZHU_PROFILE", "").strip()
+    if env_profile:
+        active = env_profile[:-5] if env_profile.endswith(".json") else env_profile
+    current_path = profile_dir / f"{active}.json"
+    if not current_path.is_file():
+        return active, current_path, None, ""
+    try:
+        data = json.loads(current_path.read_text(encoding="utf-8"))
+    except Exception as error:
+        return active, current_path, None, str(error)
+    return active, current_path, data if isinstance(data, dict) else None, ""
+
+
+def _active_template_dir() -> Path:
+    """当前生效配置的模板目录（与识别器一致）；配置缺失/损坏时回退默认目录。"""
+    _active, _path, data, _error = _active_profile()
+    template_dir = (data or {}).get("template_dir") or "assets/templates"
+    return (ROOT / str(template_dir)).resolve()
+
+
 def check_templates() -> dict:
-    directory = ROOT / "assets" / "templates"
+    directory = _active_template_dir()
     manifest_path = directory / "manifest.json"
+    rel = directory.relative_to(ROOT).as_posix() if directory.is_relative_to(ROOT) else str(directory)
     if not manifest_path.is_file():
-        return _item("fail", "牌面模板库", "缺少 assets/templates/manifest.json",
+        return _item("fail", "牌面模板库", f"缺少 {rel}/manifest.json",
                      "运行 python bootstrap_templates.py（依赖 calibration/ 校准截图）重新生成模板。")
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -121,35 +154,20 @@ def check_profiles() -> dict:
         return _item("fail", "游戏配置", "游戏配置/ 下没有 *.json 配置文件",
                      "用 游戏配置工具 新建配置，或从备份恢复 游戏配置/ 目录。")
 
-    active = "明日方舟终末地环带斗牌"
-    active_file = profile_dir / "当前配置.txt"
-    if active_file.is_file():
-        try:
-            value = active_file.read_text(encoding="utf-8").strip()
-            if value:
-                active = value[:-5] if value.endswith(".json") else value
-        except OSError:
-            pass
-    env_profile = os.environ.get("DOUDIZHU_PROFILE", "").strip()
-    if env_profile:
-        active = env_profile[:-5] if env_profile.endswith(".json") else env_profile
-
-    current_path = profile_dir / f"{active}.json"
+    active, current_path, data, error = _active_profile()
     if not current_path.is_file():
         names = "、".join(path.stem for path in files[:5])
         return _item("warn", "游戏配置", f"当前生效配置“{active}”找不到（现有：{names}）",
                      "修改 游戏配置/当前配置.txt 或环境变量 DOUDIZHU_PROFILE，或用配置工具切换。")
-    try:
-        data = json.loads(current_path.read_text(encoding="utf-8"))
-    except Exception as error:
-        return _item("fail", "游戏配置", f"{current_path.name} 解析失败：{error}",
+    if data is None:
+        return _item("fail", "游戏配置", f"{current_path.name} 解析失败：{error or '内容不是 JSON 对象'}",
                      "用 游戏配置工具 修正，或从备份恢复该配置文件。")
     missing_keys = [key for key in REQUIRED_PROFILE_KEYS if key not in data]
     if missing_keys:
         return _item("warn", "游戏配置",
                      f"{current_path.name} 缺少字段：{', '.join(missing_keys)}（缺项会用内置兜底值）",
                      "建议用 游戏配置工具 检查并保存一份完整配置。")
-    template_dir = (ROOT / str(data.get("template_dir") or "assets/templates")).resolve()
+    template_dir = _active_template_dir()
     if not template_dir.is_dir():
         return _item("warn", "游戏配置",
                      f"当前配置“{active}”的模板目录不存在：{data.get('template_dir')}",

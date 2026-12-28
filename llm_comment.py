@@ -3,7 +3,7 @@
 设计要点：
 - 默认关闭；开启后由独立守护线程异步请求本地 Ollama 文本模型，不阻塞监控与分析。
 - 输入是结构化局面 + 合法候选列表，不把整帧画面发给模型。
-- 输出必须是 JSON，且 choice 必须与规则推荐一致、comment 不超过 80 字；
+- 输出必须是 JSON，且 choice 必须与规则推荐一致、comment 不超过 50 字；
   任何超时、格式不符或不一致都丢弃，界面继续只显示规则建议。
 """
 from __future__ import annotations
@@ -16,27 +16,21 @@ import threading
 import urllib.request
 from typing import Any
 
+import ollama_util
+
 DEFAULT_MODEL = "qwen2.5:3b-instruct"
 DEFAULT_URL = "http://127.0.0.1:11434"
 DEFAULT_TIMEOUT = 5.0
 MIN_TIMEOUT, MAX_TIMEOUT = 2.0, 20.0
-MAX_COMMENT_CHARS = 80
+MAX_COMMENT_CHARS = 50
 
 SEAT_NAME = {"self": "你", "left": "左家", "right": "右家", "unknown": "未知", "none": "无"}
 
 
 def normalize_ollama_url(raw: str | None) -> str:
-    """把用户填写的 Ollama 地址规范化为不含 /api 路径的基地址。"""
-    text = (raw or os.environ.get("OLLAMA_URL") or os.environ.get("OLLAMA_HOST")
-            or DEFAULT_URL).strip()
-    if not text:
-        text = DEFAULT_URL
-    if not text.startswith(("http://", "https://")):
-        text = "http://" + text
-    for suffix in ("/api/generate", "/api/tags", "/api"):
-        if text.endswith(suffix):
-            text = text[: -len(suffix)]
-    return text.rstrip("/")
+    """把用户填写的 Ollama 地址规范化为不含 /api 路径的基地址（未填时读环境变量/默认）。"""
+    text = raw or os.environ.get("OLLAMA_URL") or os.environ.get("OLLAMA_HOST") or DEFAULT_URL
+    return ollama_util.normalize_ollama_url(text, DEFAULT_URL)
 
 
 def normalize_timeout(value: Any) -> float:
@@ -132,9 +126,10 @@ def _choice_matches(choice: str, candidates: list[str], recommended: str, action
         return False
     if choice == recommended:
         return True
-    if recommended and (choice in recommended or recommended in choice):
+    # 出牌类只接受与推荐完全一致（允许空格写法不同），防止「3 4 5 6 7」被截成「3」也放行。
+    if recommended and choice.replace(" ", "") == recommended.replace(" ", ""):
         return True
-    # 过牌类推荐允许「放弃 / 不出 / 过牌」等简写，但绝不能夹带具体牌点
+    # 过牌/核对类允许「放弃 / 不出 / 过牌」等简写，但绝不能夹带具体牌点
     has_card_token = bool(re.search(r"(?:^|\D)(?:[2-9]|10|[AJQK]|大王|小王|王)(?:\D|$)", choice))
     if action == "pass" and not has_card_token and any(
         word in choice for word in ("放弃", "不出", "过牌", "不压", "不要")

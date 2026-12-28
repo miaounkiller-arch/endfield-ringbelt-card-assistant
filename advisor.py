@@ -11,8 +11,8 @@ def _contains_bomb(hand: Iterable[str]) -> bool:
     return any(count == 4 for count in counts.values()) or (counts["SJ"] and counts["BJ"])
 
 
-def _control_cards(hand: Iterable[str]) -> int:
-    return sum(VALUE[card] >= VALUE["2"] for card in hand)
+def _role_name(landlord: str) -> str:
+    return "地主" if landlord == "self" else "农民" if landlord in ("left", "right") else "身份未知"
 
 
 def _structure_turns(hand: Iterable[str]) -> float:
@@ -81,7 +81,7 @@ def _review_dict(reason: str) -> dict:
     return {"action": "review", "cards": [], "text": "先核对牌面", "type_name": "保守建议", "reason": reason}
 
 
-def _bid_advice(hand: list[str]) -> dict:
+def _bid_advice(hand: list[str], landlord: str = "unknown") -> dict:
     counts = Counter(hand)
     strength = 0.0
     strength += sum(4.0 for count in counts.values() if count == 4)
@@ -101,10 +101,12 @@ def _bid_advice(hand: list[str]) -> dict:
         reason = f"手牌控制分约 {strength:.1f}，缺少稳定控制，农民协作更保守。"
     return {
         "recommended": {"action": action, "text": text, "cards": [], "type_name": "夺权阶段", "reason": reason},
+        "conditional_recommendation": None,
         "reasons": [reason, "夺权判断只依据当前手牌，顶部三张未知，因此不代表必胜。"],
         "alternatives": [{"action": "skip_bid" if action != "skip_bid" else "bid_cautious", "text": "暂不夺权" if action != "skip_bid" else "谨慎夺权", "reason": "风险偏好不同时的可选策略。"}],
         "risks": ["顶部地主牌未揭晓，实际强度可能明显变化。", "叫分/夺权策略还会受座位和对手行为影响。"],
         "legal_move_count": 0,
+        "context": {"role": _role_name(landlord), "target": None, "urgent": False},
     }
 
 
@@ -124,7 +126,9 @@ def advise(
     counts = counts or {}
     uncertainty_messages = uncertainty_messages or []
     if stage == "bidding":
-        return _bid_advice(hand)
+        return _bid_advice(hand, landlord)
+
+    role = _role_name(landlord)
 
     if no_play:
         # 游戏界面自己给出「无牌可出」时，这比任何牌型推断都可靠；
@@ -138,19 +142,21 @@ def advise(
                       "桌面可见牌可能是更早一手的残留，不代表当前需要跟大的一手。"],
             "legal_move_count": 0,
             "conditional_recommendation": None,
+            "context": {"role": role, "target": None, "urgent": False},
         }
 
     target = classify(target_cards or []) if target_cards else None
     if target_cards and not target:
         return {
             "recommended": _review_dict("当前跟牌目标不是可识别的合法牌型，请先校正。"),
+            "conditional_recommendation": None,
             "reasons": ["跟牌目标牌型不合法或不属于已支持的常见规则。"],
             "alternatives": [],
             "risks": ["目标牌型有误时，任何自动跟牌建议都不可靠。"],
             "legal_move_count": 0,
+            "context": {"role": role, "target": None, "urgent": False},
         }
 
-    role = "地主" if landlord == "self" else "农民" if landlord in ("left", "right") else "身份未知"
     legal = generate_moves(hand, target)
     opponent_counts = [value for seat, value in counts.items() if seat != "self" and isinstance(value, int) and value >= 0]
     min_opponent = min(opponent_counts) if opponent_counts else 17

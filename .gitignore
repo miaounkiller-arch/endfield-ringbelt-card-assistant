@@ -13,6 +13,7 @@ __pycache__/
 *.log
 *.tmp
 *.partial
+tools/baseline_report.json
 _shots/
 _*/
 samples/*

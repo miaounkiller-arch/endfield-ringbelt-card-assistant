@@ -1,24 +1,26 @@
 from pathlib import Path
+import argparse
 import json
 
 import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
+from atomic_io import atomic_write_text
+from game_profile import current as _game_profile
 from image_io import imread, imwrite
+from recognizer import count_glyphs, normalize_glyph  # 与识别器共用同一份实现，避免两边取样口径漂移
 
 ROOT = Path(__file__).resolve().parent
 CALIBRATION = ROOT / "calibration"
-OUT = ROOT / "assets" / "templates"
+_PROFILE = _game_profile()
+OUT = ROOT / _PROFILE.get("template_dir", "assets/templates")
 OUT.mkdir(parents=True, exist_ok=True)
 
-# 新画面：明日方舟主题斗地主，1920x1080 铺满。
-# 归一化参考分辨率即 1920x1080，无需缩放映射。
-REFERENCE_W, REFERENCE_H = 1920, 1080
-
-# 手牌区（自己，底部）。白色牌面外接矩形实测 x574-1376 y685-842。
-HAND_ROI = (574, 685, 1376, 842)
-# 顶部三张底牌（地主额外亮出的牌）。每张约 88x125px，横排间距约 100px。
-TOP_ROI = (867, 70, 1159, 195)
+# 画幅与各 ROI 都跟随当前游戏配置（默认 1920x1080 铺满）。
+REFERENCE_W, REFERENCE_H = int(_PROFILE["reference"]["w"]), int(_PROFILE["reference"]["h"])
+HAND_ROI = tuple(_PROFILE["hand_roi"])
+TOP_ROI = tuple(_PROFILE["top_roi"])
+COUNT_ROIS = {seat: tuple(roi) for seat, roi in _PROFILE["count_rois"].items()}
 
 # 牌面角标结构：白底黑框，左上角竖排角标（rank 在上、花色符号在下），
 # 红色花色为玫红/桃红。手牌牌高约 157px、露出宽约 55px。
@@ -58,9 +60,16 @@ def hand_bbox(image):
     return (x1, HAND_ROI[1], x2, HAND_ROI[3])
 
 
-def harvest_hand(manifest, image, labels, source):
-    """从手牌按真实取样位置裁切 rank/花色/joker 模板。"""
-    x1, y1, x2, y2 = hand_bbox(image)
+def harvest_hand(manifest, image, labels, source, bbox=None):
+    """从手牌按真实取样位置裁切 rank/花色/joker 模板。
+
+    bbox 为校准流程定位到的 (x, y, w, h)；缺省时用 profile 的 HAND_ROI 自行定位。
+    """
+    if bbox:
+        x1, y1 = int(bbox[0]), int(bbox[1])
+        x2, y2 = int(bbox[0] + bbox[2]), int(bbox[1] + bbox[3])
+    else:
+        x1, y1, x2, y2 = hand_bbox(image)
     w = x2 - x1
     count = len(labels)
     step = 0 if count == 1 else (w - 55) / (count - 1)
@@ -87,13 +96,19 @@ def harvest_hand(manifest, image, labels, source):
             manifest.append({"file": name, "kind": "suit", "label": suit, "source": source})
 
 
-def harvest_top(manifest, image, labels, source):
-    """从顶部底牌（3 张横排明牌）裁切 rank/花色模板。"""
-    x1, y1, x2, y2 = TOP_ROI
-    card_w = 88
-    step = 100
+def harvest_top(manifest, image, labels, source, bbox=None):
+    """从顶部底牌（3 张横排明牌）裁切 rank/花色模板。
+
+    bbox 为校准流程定位到的 (x, y, w, h)；缺省时用 profile 的 TOP_ROI（3 张间距 100px）。
+    """
+    if bbox:
+        x1, y1 = int(bbox[0]), int(bbox[1])
+        step = (bbox[2] - 88) / (len(labels) - 1) if len(labels) > 1 else 0
+    else:
+        x1, y1, _x2, _y2 = TOP_ROI
+        step = 100
     for index, label in enumerate(labels):
-        left = x1 + index * step
+        left = round(x1 + index * step)
         if label in ("SJ", "BJ"):
             crop = image[y1:y1 + 125, left:left + 30]
             name = f"top_joker_{label}_{source}_{index}.png"
@@ -116,12 +131,13 @@ def harvest_top(manifest, image, labels, source):
 def harvest_cards(manifest, image, profile, bbox, labels, source):
     """统一入口：按 profile 分发到 harvest_hand / harvest_top / harvest_table。
 
-    兼容 calibration_service 的调用方式（旧签名）。
+    兼容 calibration_service 的调用方式（旧签名）；bbox 会透传给 hand / top，
+    保证校准生成的模板与真实识别用的是同一个取样框。
     """
     if profile == "hand":
-        harvest_hand(manifest, image, labels, source)
+        harvest_hand(manifest, image, labels, source, bbox=bbox)
     elif profile == "top":
-        harvest_top(manifest, image, labels, source)
+        harvest_top(manifest, image, labels, source, bbox=bbox)
     elif profile == "table":
         harvest_table(manifest, image, bbox, labels, source)
 
@@ -172,44 +188,7 @@ def harvest_single(manifest, image, bbox, labels, source):
         manifest.append({"file": name, "kind": "rank", "label": rank, "source": f"single-{source}"})
 
 
-def normalize_glyph(mask):
-    points = cv2.findNonZero((mask > 0).astype("uint8"))
-    if points is None:
-        return np.zeros((32, 32), dtype=np.uint8)
-    x, y, w, h = cv2.boundingRect(points)
-    crop = mask[y:y + h, x:x + w]
-    scale = min(24 / w, 24 / h)
-    resized = cv2.resize(crop, (max(1, round(w * scale)), max(1, round(h * scale))), interpolation=cv2.INTER_AREA)
-    canvas = np.zeros((32, 32), dtype=np.uint8)
-    ox = (32 - resized.shape[1]) // 2
-    oy = (32 - resized.shape[0]) // 2
-    canvas[oy:oy + resized.shape[0], ox:ox + resized.shape[1]] = resized
-    return canvas
-
-
-# 数字 ROI（剩余牌数，白色粗体数字）
-COUNT_ROIS = {
-    "left": (203, 628, 232, 652),
-    "right": (1692, 628, 1715, 652),
-    "self": (998, 866, 1030, 892),
-}
-
-
-def count_glyphs(image, seat):
-    x1, y1, x2, y2 = COUNT_ROIS[seat]
-    gray = cv2.cvtColor(image[y1:y2, x1:x2], cv2.COLOR_BGR2GRAY)
-    mask = (gray > 160).astype("uint8") * 255
-    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    boxes = []
-    for contour in contours:
-        x, y, w, h = cv2.boundingRect(contour)
-        if 12 <= h <= 32 and 3 <= w <= 22 and y >= 1:
-            boxes.append((x, y, w, h))
-    if boxes:
-        baseline = float(np.median([b[1] for b in boxes]))
-        boxes = [b for b in boxes if abs(b[1] - baseline) <= 4]
-    boxes.sort()
-    return [mask[y:y + h, x:x + w] for x, y, w, h in boxes]
+# 数字模板的裁切与归一化复用 recognizer.count_glyphs / normalize_glyph（见顶部 import）。
 
 
 # 校准真值表：6 张关键帧的已知牌面。
@@ -273,8 +252,33 @@ def add_digit_templates(manifest):
             manifest.append({"file": name, "kind": "digit", "label": digit, "source": "font"})
 
 
-def main():
+def _is_user_template(entry: dict) -> bool:
+    """用户校准（截图导入 / 视频校准 / 导入模板）生成的模板，重建内置模板时必须保留。"""
+    source = str(entry.get("source", ""))
+    return source.startswith(("user", "video"))
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="从 calibration/ 校准截图重建内置牌面模板库")
+    parser.add_argument("--reset", action="store_true", help="丢弃用户校准生成的模板，只保留内置模板")
+    args = parser.parse_args(argv)
+
+    manifest_path = OUT / "manifest.json"
+    kept_entries: list[dict] = []
+    kept_files: set[str] = set()
+    if not args.reset and manifest_path.is_file():
+        try:
+            existing = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            existing = []
+        for entry in existing if isinstance(existing, list) else []:
+            if isinstance(entry, dict) and _is_user_template(entry) and (OUT / str(entry.get("file", ""))).is_file():
+                kept_entries.append(entry)
+                kept_files.add(entry["file"])
+
     for old in OUT.glob("*.png"):
+        if old.name in kept_files:
+            continue
         old.unlink()
     manifest = []
 
@@ -297,10 +301,13 @@ def main():
     # 3. 数字模板
     add_digit_templates(manifest)
 
-    with (OUT / "manifest.json").open("w", encoding="utf-8") as handle:
-        json.dump(manifest, handle, ensure_ascii=False, indent=2)
-    print(f"Wrote {len(manifest)} templates to {OUT}")
+    # 用户校准生成的模板放回末尾（内置模板在前，保持原有顺序）
+    manifest.extend(kept_entries)
+    atomic_write_text(manifest_path, json.dumps(manifest, ensure_ascii=False, indent=2))
+    print(f"Wrote {len(manifest)} templates to {OUT}"
+          + (f"（保留 {len(kept_entries)} 个用户校准模板）" if kept_entries else ""))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

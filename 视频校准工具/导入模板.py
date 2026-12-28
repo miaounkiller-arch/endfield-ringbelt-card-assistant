@@ -15,10 +15,18 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent  # 视频校准工具/ 的上级 = 明日方舟终末地环带斗牌辅助工具/
-TEMPLATE_DIR = ROOT / "assets" / "templates"
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from atomic_io import atomic_write_text  # noqa: E402
+from game_profile import current as _game_profile  # noqa: E402
+
+# 模板目录跟随当前游戏配置（与识别器一致），不再硬编码默认游戏。
+TEMPLATE_DIR = ROOT / _game_profile().get("template_dir", "assets/templates")
 MANIFEST = TEMPLATE_DIR / "manifest.json"
 
 # 工具导出的 kind → 识别器 manifest kind 映射
@@ -66,7 +74,7 @@ def import_package(export_dir: Path, source: str) -> dict:
         })
         added += 1
 
-    MANIFEST.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    atomic_write_text(MANIFEST, json.dumps(manifest, ensure_ascii=False, indent=2))
     return {
         "added": added,
         "total": len(manifest),
